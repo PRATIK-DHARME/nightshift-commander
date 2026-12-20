@@ -12,3 +12,6 @@ coverage/
 *.pem
 .omega/
 .nightshift/
+
+# Local webhook evidence (keep the reproducible fixtures in Git)
+/sample/runtime/

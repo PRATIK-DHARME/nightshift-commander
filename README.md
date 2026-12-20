@@ -1,6 +1,6 @@
-# Nightshift Commander — Phase 1
+# Nightshift Commander
 
-A one-shot demo for the Night Shift Hackathon. The synthetic incident in `src/contracts.ts` contains two HTTP 504s while an order webhook waits for inventory. No production data or webhook endpoint is needed.
+Night Shift Hackathon project. Phase 2 reproduces a local webhook failure without credentials or model calls. The separate Phase 1 Omega demo still investigates the synthetic inventory timeouts in `src/contracts.ts`. Neither demo changes application code.
 
 ## Run locally
 
@@ -15,7 +15,29 @@ npm test
 
 `npm test` builds and runs offline with Node's test runner. Only tests use Omega's scripted provider. They exercise the actual Omega router, inspect what Repair Lead received, reopen disk state and check failure paths.
 
-## Live demonstration
+## Phase 2 — Reproduce the webhook incident
+
+```sh
+npm run receiver          # terminal 1: http://127.0.0.1:8787/events
+npm run generate          # terminal 2: deliver all 18 fixtures in order
+npm run generate -- zero  # replay one named case
+```
+
+The receiver accepts `POST /events` with `Content-Type: application/json` and a body of up to 16 KiB containing just `id`. Strings must remain non-empty after trimming; `" 0042 "` becomes `"0042"`. Non-negative safe integers should become decimal strings. First deliveries return **202**, duplicates of a normalized ID **200**, and malformed JSON or invalid IDs **400**. The duplicate set is in memory: restart the receiver for a clean sequence. The `duplicate` case follows `string`.
+
+**Intentionally broken:** `sample/src/normalize.ts` calls `.trim()` on valid numbers. The generator reports HTTP outcomes without treating the seeded 500s as delivery failures. See `sample/fixtures.ts` for exact bodies and intended outcomes.
+
+```sh
+npm run probe
+```
+
+The independent probe starts and closes its own loopback receiver on an ephemeral port. It compares every response with the intended contract. **Exit 1 is expected now:** `numeric`, `zero` and `max-safe` return 500 instead of 202. The probe exits 0 only when all cases match. No live provider or separately running receiver is needed.
+
+`sample/runtime/application.jsonl` is private, append-only evidence. Match a request ID to the UTC timestamp, replay reference, status and result. Normalization failures include the ID type, error class and failure site. Replay a named fixture using `npm run generate -- <replayRef>` against the running receiver. Raw payloads and credentials are not logged.
+
+GitHub Actions runs typecheck, build and offline tests on pushes to `main` and on pull requests. Neither the intentionally failing probe nor the live smoke test runs in CI. SonarQube Cloud uses its existing automatic analysis.
+
+## Phase 1 — Live Omega demonstration
 
 With the `omega` CLI on `PATH` (tested with 1.8.3) and an existing OpenAI ChatGPT OAuth login in the same user account, run:
 
