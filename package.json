@@ -1,0 +1,23 @@
+{
+  "name": "nightshift-commander",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "smoke": "npm run build && node --env-file-if-exists=.env dist/src/smoke.js"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.8.3",
+    "@future-agi/omega-memory": "1.8.3",
+    "@future-agi/omega-sdk": "1.8.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}

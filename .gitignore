@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local credentials, Omega sessions and Nightshift run data
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.omega/
+.nightshift/
