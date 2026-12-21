@@ -50,7 +50,7 @@ const files = ['events.jsonl', 'investigation.json', 'recommendation.json', 'rep
 
 export async function runDemo(model: ModelProvider, root = '.', progress?: (stage: string) => void) {
   const runId = randomUUID();
-  const gitSha = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const gitSha = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   if (!/^[a-f0-9]{40,64}$/.test(gitSha)) throw new Error('Invalid Git revision');
   const provenance = { runId, gitSha, startedAt: new Date().toISOString() };
   const runtime = join(root, '.nightshift', 'runs', runId);
