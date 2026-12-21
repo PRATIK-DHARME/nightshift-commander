@@ -1,6 +1,6 @@
 # Nightshift Commander
 
-Night Shift Hackathon project. Phase 3 connects the local webhook receiver to two live Omega agents. The standalone Phase 2 probe and Phase 1 smoke demo remain available. No workflow changes application code.
+Night Shift Hackathon project. Nightshift connects the local webhook receiver to two live Omega agents and resumes interrupted investigations from disk. The standalone Phase 2 probe and Phase 1 smoke demo remain available. No workflow changes application code.
 
 ## Run locally
 
@@ -15,6 +15,27 @@ npm test
 
 `npm test` builds and runs offline with Node's test runner. Only tests use Omega's scripted provider. They exercise the actual Omega router, inspect what Repair Lead received, reopen disk state and check failure paths.
 
+## Phase 4 — Durable execution and crash recovery
+
+On Ubuntu or WSL Linux, use the same Git checkout, Node version, model and Omega login for both commands. Start with an unused run ID. These commands use **live** model quota.
+
+```sh
+npm run demo -- --run-id crash-01 --pause-after diagnosis
+```
+
+Wait for **PAUSED after diagnosis**. In another terminal, run `kill -KILL <PID>` with the printed **Node worker PID**, not the npm or shell PID. The worker has synced its diagnosis and Omega's pending handoff. Repair Lead has not run. After the worker dies:
+
+```sh
+npm run resume -- --run-id crash-01
+```
+
+Resume skips the completed work, approves the saved handoff, runs Repair Lead and publishes the report. The pause applies only to the original invocation. This is a single run, not a polling service: a paused worker can wait six hours or longer without periodic model calls. There is no application expiry on the checkpoint. Resume still requires a working provider login. Repeating resume after completion reads the existing result without calling either model. Run `npm run test:recovery` for the offline version: separate Node workers, real loopback traffic, scripted model responses and actual `SIGKILL`.
+
+- **Omega execution:** `AgentWorkflowRunner` runs the graph with synchronous `onCheckpoint` persistence, a durable task journal and a breakpoint after diagnosis. `runner.resume` restores the saved graph frontier. Investigator defers approval; `resumeHandoff` verifies Omega's pending record before dispatch. The graph tools are isolated from model tools.
+- **Private state:** `.nightshift/runs/<run-id>/checkpoint.json` contains the Omega checkpoint, evidence, case IDs, Git SHA, timestamps, pending work, stage receipts and execution counts. The controller checkpoints replay before the first model call. The Investigator receipt saves the validated pending Omega handoff; the diagnosis step records its findings without another inference. Completed replay receipts are reused even if the graph checkpoint was interrupted. File and directory sync plus atomic rename protect each generation. A complete, checksummed `.next` can be reconciled after a kill; a torn scratch file cannot replace the committed state.
+- **Ownership and retry:** one worker binds a run-specific abstract Unix socket on the local host. The kernel releases it even on `SIGKILL`. This is not a distributed lock. Missing, corrupt or incompatible checkpoints stop execution. If a worker dies after dispatch but before a model receipt can be confirmed, resume stops for manual reconciliation rather than risk a second billable call. Local incomplete operations can be retried. Do not edit or share private runtime data.
+- **Recovery evidence:** `runs/<run-id>/recovery.jsonl` records UTC restore and completion events, skipped actions and counts. The four Phase 3 artifacts retain the original run and case IDs. A normal `npm run demo` also checkpoints, with an automatically generated ID and no pause.
+
 ## Phase 3 — Autonomous incident investigation
 
 From a Git checkout, with the Omega CLI and stored OpenAI OAuth login described below:
@@ -26,10 +47,11 @@ npm run demo
 This is a **live** run that consumes model quota. It needs neither a separately running server nor an OpenAI API key. The controller sends the 18 ordered fixtures to an ephemeral loopback receiver, correlates replies with application logs by request ID, and closes the listener in a `finally` block. The current defect yields 3 successes (including one valid duplicate delivery), 12 expected rejections and 3 unexpected failures: one incident plus two recurrences.
 
 - The controller compares the complete response with the fixture contract. It groups mismatches by a fingerprint of the observed status, result, ID type, exception class and recognized failure site. Only fixed fixture references, structured outcomes and allowlisted diagnostic fields reach the agents, not bodies, raw IDs, headers or log text.
-- Investigator verifies the group and requests `replay_failures`. This tool takes no arguments, runs the same sequence on a fresh listener once per case, and compares new evidence against the original observations. Replay traffic is not counted as new incidents.
+- The controller verifies each unexpected failure group against the capture, runs the same sequence on a fresh listener once per case, and compares new evidence against the original observations. Neither agent has a replay tool. Replay traffic is not counted as new incidents.
+- Investigator receives the original failures, controls and actual replay comparisons. Its only tool is the native Omega handoff. The CLI adapter allows one syntax correction before dispatch for malformed or ambiguous handoff text, without echoing rejected text. It does not retry any executed tool or the workflow.
 - Omega's approval gate checks the case, fingerprint, cited fixtures, expected rejection count and replay claim before native handoff to Repair Lead. A recommendation needs matching replay, adequate confidence, source evidence and exactly one allowed file: `sample/src/normalize.ts`. Insufficient evidence escalates; invalid responses or provider failures fail closed. No scripted fallback or repair execution is available.
 - `runs/<run-id>/` contains sanitized `events.jsonl`, `investigation.json`, `recommendation.json` and `report.md`. Match case IDs and fixture refs across files. The SHA identifies the checkout's HEAD, not uncommitted edits. A failed agent stage exits nonzero and records its stage without exposing provider errors.
-- `.nightshift/runs/<run-id>/` is private. It holds the receiver logs and an append-only `checkpoints.jsonl` with capture, replay, handoff and decision snapshots for future recovery. Automatic resume is not implemented. Both runtime and generated reports are ignored by Git.
+- `.nightshift/runs/<run-id>/` holds private receiver logs, the durable workflow state and the `checkpoints.jsonl` stage history. Both runtime and generated reports are ignored by Git.
 
 ## Phase 2 — Reproduce the webhook incident
 
@@ -85,4 +107,4 @@ Keep `.env`, `.nightshift/` and `.omega/` private. All are ignored by Git. State
 
 ## Omega references
 
-The project pins [Future AGI Omega](https://github.com/future-agi/omega) packages at 1.8.3. [Cookbook 39](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/39-crash-safe-workflow/index.mjs) informed the checkpoint before the next step; [41](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/41-nightly-scheduled-agent/index.mjs) informed recording completion only after success. [45](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/45-triage-handoff-desk/index.mjs) shows Omega's native handoff routing. Automatic resumption, scheduling, code changes, fix validation and morning reports are outside Phase 1.
+The project pins [Future AGI Omega](https://github.com/future-agi/omega) packages at 1.8.3. [Cookbook 39](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/39-crash-safe-workflow/index.mjs) informed the synchronous workflow checkpoints, separate worker kill and resume from the saved next nodes; [41](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/41-nightly-scheduled-agent/index.mjs) informed recording completion only after success. [45](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/45-triage-handoff-desk/index.mjs) shows Omega's native handoff routing. Automatic resumption, scheduling, code changes, fix validation and morning reports are outside Phase 1.

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { createProviderFromModel, withTextToolCalling, type ModelProvider } from '@future-agi/omega-core';
+import { createProviderFromModel, OMEGA_HANDOFF_TOOL_NAME, ReActParseError, withTextToolCalling, type ModelProvider } from '@future-agi/omega-core';
 import { agent } from '@future-agi/omega-sdk';
 import { z } from 'zod';
 
@@ -69,8 +69,24 @@ function cliProvider(source: NodeJS.ProcessEnv): ModelProvider {
   });
 }
 
-export function cliTextTools(provider: ModelProvider) {
-  return withTextToolCalling(provider, {
+export function cliTextTools(provider: ModelProvider): ModelProvider {
+  const handoff = withTextToolCalling({
+    id: provider.id, supports: provider.supports,
+    async generate(request) {
+      const response = await provider.generate(request);
+      const text = response.content;
+      // Omega uses the first action in text. Reject ambiguous handoffs before
+      // dispatch instead of approving just part of a multi-action response.
+      if (typeof text === 'string' && request.agent.id === 'investigator') {
+        const lines = text.split('\n').map(line => line.trim());
+        if (lines.filter(line => /^Action:/i.test(line)).length > 1
+          || lines.filter(line => /^Action Input:/i.test(line)).length > 1) {
+          throw new ReActParseError('too_many_steps', text.length);
+        }
+      }
+      return response;
+    },
+  }, {
     maxParseRetries: 0,
     promptTemplate: [
       'Tools available through the caller:\n{tools}',
@@ -79,6 +95,23 @@ export function cliTextTools(provider: ModelProvider) {
       'Action Input: <JSON object>',
     ].join('\n'),
   });
+  return {
+    ...handoff,
+    async generate(request) {
+      try {
+        return await handoff.generate(request);
+      } catch (error) {
+        // One correction for malformed handoff syntax only, before dispatch.
+        // Do not echo untrusted output, retry a tool, or retry the whole run.
+        if (request.agent.id !== 'investigator' || request.tools.length !== 1 || request.tools[0]?.name !== OMEGA_HANDOFF_TOOL_NAME
+          || !(error instanceof ReActParseError) || !['invalid_action_input', 'too_many_steps'].includes(error.code)) throw error;
+        request.signal?.throwIfAborted();
+        return handoff.generate({ ...request, messages: [...request.messages, {
+          role: 'user', content: 'The handoff did not parse. Return one Action and one Action Input containing a single JSON object.',
+        }] });
+      }
+    },
+  };
 }
 
 export function liveProvider(env: NodeJS.ProcessEnv = process.env): ModelProvider {

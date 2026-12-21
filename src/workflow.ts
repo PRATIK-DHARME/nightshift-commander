@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelProvider } from '@future-agi/omega-core';
-import { investigate, type CaseState } from './investigate.js';
+import { acquireRun, atomicWrite, executionCounts, now, RunStore, type CaseAction, type RunState } from './durability.js';
+import { runGraph } from './engine.js';
+import { caseWorkflow, type CaseState } from './investigate.js';
 import { collectTraffic, groupIncidents, type Observation } from './traffic.js';
 
 function summarize(events: Observation[], cases: CaseState[]) {
@@ -48,39 +50,11 @@ function describeCase(c: CaseState) {
 
 const files = ['events.jsonl', 'investigation.json', 'recommendation.json', 'report.md'];
 
-export async function runDemo(model: ModelProvider, root = '.', progress?: (stage: string) => void) {
-  const runId = randomUUID();
-  const gitSha = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  if (!/^[a-f0-9]{40,64}$/.test(gitSha)) throw new Error('Invalid Git revision');
-  const provenance = { runId, gitSha, startedAt: new Date().toISOString() };
-  const runtime = join(root, '.nightshift', 'runs', runId);
-  const directory = join(root, 'runs', runId);
-  await mkdir(runtime, { recursive: true, mode: 0o700 });
-  await mkdir(directory, { recursive: true });
-  const checkpoint = async (stage: string, data: object) => {
-    const entry = { ...provenance, timestamp: new Date().toISOString(), stage, ...data };
-    await appendFile(join(runtime, 'checkpoints.jsonl'), JSON.stringify(entry) + '\n', { mode: 0o600 });
-    progress?.(stage);
-  };
-  const events = await collectTraffic(join(runtime, 'capture'));
-  const incidents = groupIncidents(events);
-  const rows = events.map(event => JSON.stringify({
-    runId, gitSha, caseId: incidents.find(i => i.fingerprint === event.fingerprint)?.caseId ?? null, ...event,
-  }));
-  await writeFile(join(directory, 'events.jsonl'), rows.join('\n') + '\n');
-  await checkpoint('Traffic captured', { events, incidents });
-
-  // One scheduled investigation and at most one approved decision per fingerprint.
-  const cases: CaseState[] = [];
-  for (const incident of incidents) {
-    const state = await investigate(incident, events, model,
-      () => collectTraffic(join(runtime, 'replay', incident.caseId)),
-      snapshot => checkpoint(snapshot.stages.at(-1)!.stage, { snapshot }));
-    cases.push(state);
-  }
+function describeRun(state: RunState) {
+  const { runId, gitSha, startedAt, completedAt, cases, events } = state;
   const counts = summarize(events, cases);
   const status = finalStatus(cases);
-  const metadata = { ...provenance, completedAt: new Date().toISOString(), counts, status };
+  const metadata = { runId, gitSha, startedAt, completedAt, counts, status };
   const investigations = cases.map(({ recommendation, ...rest }) => rest);
   const recommendations = cases.map(({ caseId, fingerprint, status, recommendation }) => ({
     caseId, fingerprint, status, recommendation: recommendation ?? null,
@@ -94,9 +68,133 @@ export async function runDemo(model: ModelProvider, root = '.', progress?: (stag
     `Final status: ${status.toUpperCase()} · No code changed`,
     `Evidence:\n${files.map(file => `- runs/${runId}/${file}`).join('\n')}`,
   ].join('\n\n') + '\n';
-  await writeFile(join(directory, 'investigation.json'), JSON.stringify({ ...metadata, cases: investigations }, null, 2) + '\n');
-  await writeFile(join(directory, 'recommendation.json'), JSON.stringify({ ...metadata, cases: recommendations }, null, 2) + '\n');
-  await writeFile(join(directory, 'report.md'), report);
-  await checkpoint('Evidence written', { status, counts });
-  return { ...metadata, directory, cases, report };
+  return { metadata, investigations, recommendations, report };
+}
+
+type Progress = (message: string) => void;
+export type DemoOptions = { runId?: string; resume?: boolean; pauseAfterDiagnosis?: boolean };
+
+function actionSummary(state: RunState) {
+  const counts = executionCounts(state);
+  return `Investigation: ${counts.investigation} | Replay: ${counts.replay} | Repair Lead: ${counts.repairLead} | Duplicate actions: ${counts.duplicates}`;
+}
+
+function jsonLines(rows: object[]) {
+  return rows.map(row => JSON.stringify(row)).join('\n') + '\n';
+}
+
+export async function runDemo(model: ModelProvider, root = '.', progress?: Progress, options: DemoOptions = {}) {
+  const runId = options.runId ?? randomUUID();
+  const lock = await acquireRun(root, runId);
+  try {
+    const gitSha = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (!/^[a-f0-9]{40,64}$/.test(gitSha)) throw new Error('Invalid Git revision');
+    const runtime = join(root, '.nightshift', 'runs', runId);
+    const store = await RunStore.open(runtime, runId, gitSha, model.id, !!options.resume);
+    if (!options.resume) progress?.(`Run ID: ${runId} · Checkpoint: ${store.path}`);
+    const directory = join(root, 'runs', runId);
+    await mkdir(directory, { recursive: true });
+    return await executeRun(store, directory, model, progress, options);
+  } finally {
+    await lock[Symbol.asyncDispose]();
+  }
+}
+
+async function executeRun(store: RunStore, directory: string, model: ModelProvider, progress: Progress | undefined, options: DemoOptions) {
+  const { runtime, state } = store;
+  const { runId, gitSha, startedAt } = state;
+  const recovery = async (data: object) => {
+    state.recovery.push({ timestamp: now(), runId, gitSha, caseIds: state.cases.map(c => c.caseId), ...data });
+    await store.save();
+    await atomicWrite(join(directory, 'recovery.jsonl'), jsonLines(state.recovery));
+  };
+  if (options.resume) {
+    const skipped = state.completed;
+    const next = store.done('report') ? 'already complete' : state.pending[0];
+    await recovery({ event: 'restored', checkpoint: state.checkpoint?.id, stage: state.stage, skipped, next });
+    progress?.([
+      `Original run ID: ${runId} | Cases: ${state.cases.map(c => c.caseId).join(', ') || 'pending'}`,
+      `Restored checkpoint: ${store.path} (${state.stage})`,
+      `Previously completed / skipped actions (${skipped.length}): ${skipped.join(', ') || 'none'}`,
+      `Resumed stage: ${next}`,
+    ].join('\n'));
+  }
+  const log = async (stage: string, data: object) => {
+    state.history.push({ runId, gitSha, startedAt, timestamp: now(), stage, ...structuredClone(data) });
+    progress?.(stage);
+  };
+  async function cases(action: CaseAction) {
+    for (const incident of state.incidents) {
+      const run = caseWorkflow(incident, state.events, model,
+        () => collectTraffic(join(runtime, 'replay', incident.caseId, randomUUID())),
+        snapshot => log(snapshot.stages.at(-1)!.stage, { snapshot }), store);
+      await run.execute(action);
+    }
+  }
+  const actions = {
+    async traffic() {
+      if (store.done('traffic')) return;
+      await store.start('traffic');
+      state.events = await collectTraffic(join(runtime, 'capture', randomUUID()));
+      await store.finish('traffic');
+    },
+    async detection() {
+      if (store.done('detection')) return;
+      await store.start('detection');
+      state.incidents = groupIncidents(state.events);
+      const rows = state.events.map(event => ({
+        runId, gitSha, caseId: state.incidents.find(i => i.fingerprint === event.fingerprint)?.caseId ?? null, ...event,
+      }));
+      await atomicWrite(join(directory, 'events.jsonl'), jsonLines(rows));
+      await log('Traffic captured', { events: state.events, incidents: state.incidents });
+      await store.finish('detection');
+    },
+    replay: () => cases('replay'),
+    investigation: () => cases('investigation'),
+    diagnosis: async () => {
+      if (state.version === 1) {
+        await cases('replay');
+        await cases('investigation');
+      }
+      await cases('diagnosis');
+    },
+    handoff: () => cases('handoff'),
+    recommendation: () => cases('recommendation'),
+    async report() {
+      if (store.done('report')) return;
+      await store.start('report');
+      state.completedAt = now();
+      const { metadata, investigations, recommendations, report } = describeRun(state);
+      await atomicWrite(join(directory, 'investigation.json'), JSON.stringify({ ...metadata, cases: investigations }, null, 2) + '\n');
+      await atomicWrite(join(directory, 'recommendation.json'), JSON.stringify({ ...metadata, cases: recommendations }, null, 2) + '\n');
+      await atomicWrite(join(directory, 'report.md'), report);
+      state.report = report;
+      await log('Evidence written', { status: metadata.status, counts: metadata.counts });
+      await store.finish('report');
+    },
+  };
+  if (state.checkpoint?.phase !== 'finished') {
+    const outcome = await runGraph(store, actions, !!options.pauseAfterDiagnosis && !options.resume);
+    if (outcome === 'paused') {
+      if (state.cases.some(c => c.investigation && c.status === 'investigating')) {
+        await atomicWrite(join(runtime, 'checkpoints.jsonl'), jsonLines(state.history));
+        progress?.([
+          `PAUSED after diagnosis · Run ID: ${runId} · Cases: ${state.cases.map(c => c.caseId).join(', ')}`,
+          `Node worker PID: ${process.pid}`, `Checkpoint: ${store.path}`,
+          `Completed actions: ${state.completed.length} | ${actionSummary(state)}`,
+          `Waiting for external termination. Resume with: npm run resume -- --run-id ${runId}`,
+        ].join('\n'));
+        // The bound ownership socket keeps Node alive without polling.
+        await new Promise<never>(() => {});
+      }
+      await runGraph(store, actions, false);
+    }
+  }
+  const { cases: results, report, completedAt } = state;
+  if (!report || !completedAt || !store.done('report')) throw new Error('Incomplete report');
+  const status = finalStatus(results);
+  await atomicWrite(join(runtime, 'checkpoints.jsonl'), jsonLines(state.history));
+  if (options.resume) await recovery({ event: 'finished', status, counts: executionCounts(state) });
+  progress?.(actionSummary(state));
+  return { runId, gitSha, startedAt, completedAt, counts: summarize(state.events, results), status, directory, cases: results, report };
 }

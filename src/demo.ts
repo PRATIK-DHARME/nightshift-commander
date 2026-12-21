@@ -1,16 +1,20 @@
 import { liveProvider } from './provider.js';
+import { RecoveryError } from './durability.js';
+import { demoOptions } from './options.js';
 import { runDemo } from './workflow.js';
 
 try {
-  console.log('Nightshift Commander · Sending local webhook traffic…');
-  const result = await runDemo(liveProvider(), '.', stage => console.log(`  › ${stage}`));
+  const options = demoOptions(process.argv.slice(2));
+  console.log(options.resume ? 'Nightshift Commander · Restoring workflow…' : 'Nightshift Commander · Sending local webhook traffic…');
+  const result = await runDemo(liveProvider(), '.', stage => console.log(`  › ${stage}`), options);
   console.log(`\n${result.report}`);
   if (result.status === 'failed') {
     console.error('Investigation failed. See investigation.json for the failed step and sanitized reason.');
     process.exitCode = 1;
   }
-} catch {
+} catch (error) {
   // Never print raw errors from providers, traffic, or the local environment.
-  console.error('Demo stopped. Check the Git checkout, local receiver, model configuration and output directories.');
+  console.error(error instanceof RecoveryError ? error.message
+    : 'Demo stopped. Check the Git checkout, local receiver, model configuration and output directories.');
   process.exitCode = 1;
 }
