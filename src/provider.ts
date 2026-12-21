@@ -30,7 +30,7 @@ function cliProvider(source: NodeJS.ProcessEnv): ModelProvider {
   const env: NodeJS.ProcessEnv = { ...source, OMEGA_TELEMETRY: '0', OMEGA_FI_TRACING: 'off' };
   delete env.OPENAI_API_KEY;
   delete env.OPENAI_BASE_URL;
-  return withTextToolCalling({
+  return cliTextTools({
     id: 'omega-cli:openai',
     supports: ['text'],
     async generate({ agent: current, messages, signal }) {
@@ -66,11 +66,15 @@ function cliProvider(source: NodeJS.ProcessEnv): ModelProvider {
         await rm(cwd, { recursive: true, force: true });
       }
     },
-  }, {
+  });
+}
+
+export function cliTextTools(provider: ModelProvider) {
+  return withTextToolCalling(provider, {
     maxParseRetries: 0,
     promptTemplate: [
       'Tools available through the caller:\n{tools}',
-      'Request a tool by returning exactly these two lines, with actual JSON arguments:',
+      'Request the available tool by returning exactly these two lines, with actual JSON arguments:',
       'Action: {tool_names}',
       'Action Input: <JSON object>',
     ].join('\n'),

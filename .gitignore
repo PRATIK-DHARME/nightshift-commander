@@ -15,3 +15,6 @@ coverage/
 
 # Local webhook evidence (keep the reproducible fixtures in Git)
 /sample/runtime/
+
+# Generated, sanitized demo reports
+/runs/

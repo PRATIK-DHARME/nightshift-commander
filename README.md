@@ -1,6 +1,6 @@
 # Nightshift Commander
 
-Night Shift Hackathon project. Phase 2 reproduces a local webhook failure without credentials or model calls. The separate Phase 1 Omega demo still investigates the synthetic inventory timeouts in `src/contracts.ts`. Neither demo changes application code.
+Night Shift Hackathon project. Phase 3 connects the local webhook receiver to two live Omega agents. The standalone Phase 2 probe and Phase 1 smoke demo remain available. No workflow changes application code.
 
 ## Run locally
 
@@ -14,6 +14,22 @@ npm test
 ```
 
 `npm test` builds and runs offline with Node's test runner. Only tests use Omega's scripted provider. They exercise the actual Omega router, inspect what Repair Lead received, reopen disk state and check failure paths.
+
+## Phase 3 — Autonomous incident investigation
+
+From a Git checkout, with the Omega CLI and stored OpenAI OAuth login described below:
+
+```sh
+npm run demo
+```
+
+This is a **live** run that consumes model quota. It needs neither a separately running server nor an OpenAI API key. The controller sends the 18 ordered fixtures to an ephemeral loopback receiver, correlates replies with application logs by request ID, and closes the listener in a `finally` block. The current defect yields 3 successes (including one valid duplicate delivery), 12 expected rejections and 3 unexpected failures: one incident plus two recurrences.
+
+- The controller compares the complete response with the fixture contract. It groups mismatches by a fingerprint of the observed status, result, ID type, exception class and recognized failure site. Only fixed fixture references, structured outcomes and allowlisted diagnostic fields reach the agents, not bodies, raw IDs, headers or log text.
+- Investigator verifies the group and requests `replay_failures`. This tool takes no arguments, runs the same sequence on a fresh listener once per case, and compares new evidence against the original observations. Replay traffic is not counted as new incidents.
+- Omega's approval gate checks the case, fingerprint, cited fixtures, expected rejection count and replay claim before native handoff to Repair Lead. A recommendation needs matching replay, adequate confidence, source evidence and exactly one allowed file: `sample/src/normalize.ts`. Insufficient evidence escalates; invalid responses or provider failures fail closed. No scripted fallback or repair execution is available.
+- `runs/<run-id>/` contains sanitized `events.jsonl`, `investigation.json`, `recommendation.json` and `report.md`. Match case IDs and fixture refs across files. The SHA identifies the checkout's HEAD, not uncommitted edits. A failed agent stage exits nonzero and records its stage without exposing provider errors.
+- `.nightshift/runs/<run-id>/` is private. It holds the receiver logs and an append-only `checkpoints.jsonl` with capture, replay, handoff and decision snapshots for future recovery. Automatic resume is not implemented. Both runtime and generated reports are ignored by Git.
 
 ## Phase 2 — Reproduce the webhook incident
 
@@ -54,7 +70,7 @@ To switch, copy `.env.example` to `.env` and set `NIGHTSHIFT_MODEL`. These are e
 - `ollama:qwen3` — run a local, tool-capable model already installed in Ollama. No cloud key.
 - `groq:openai/gpt-oss-20b` — requires `GROQ_API_KEY`. Verify your [Groq free-plan limits](https://console.groq.com/docs/rate-limits) and account billing before use. The app cannot enforce a provider's free tier.
 
-## How it works
+## How the Phase 1 smoke test works
 
 1. Zod validates the incident before any model call. **Investigator** must call Omega's `omega_handoff` tool with a likely cause, evidence and the original incident ID.
 2. Omega checks the payload schema. An automatic approval callback validates the ID and saves a checkpoint before allowing the one permitted hop to **Repair Lead**. Only the handoff reason and payload are passed on, not the original transcript.

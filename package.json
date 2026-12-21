@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test dist/test/*.test.js",
+    "demo": "npm run build && node --env-file-if-exists=.env dist/src/demo.js",
     "smoke": "npm run build && node --env-file-if-exists=.env dist/src/smoke.js",
     "receiver": "npm run build && node dist/sample/src/listen.js",
     "generate": "npm run build && node dist/sample/src/generate.js",
