@@ -1,0 +1,36 @@
+{
+  "runId": "night-01",
+  "gitSha": "c2ba9b9c84a1e49438e2deaf33972a26e1444c7b",
+  "config": {
+    "mode": "shift",
+    "durationMs": 25200000,
+    "intervalMs": 600000,
+    "scheduled": 42,
+    "reviews": 8,
+    "repairs": 2,
+    "attempts": 2
+  },
+  "startedAt": "2026-12-22T10:22:19.044Z",
+  "finishedAt": "2026-12-22T17:22:19.102Z",
+  "lastCompletedCycle": 42,
+  "interruptions": [],
+  "metrics": {
+    "events": 927,
+    "unexpected": 132,
+    "incidents": 1,
+    "duplicates": 131,
+    "verified": 1,
+    "regressionChecks": 42,
+    "pending": 1,
+    "completed": 42
+  },
+  "digests": {
+    "events.jsonl": "3d94b7395cac9760959f7f6df125ab2fe84e89637f2984d1816f0404e71f47c0",
+    "cycles.jsonl": "c7727a0fb2191ac53203007f4d42ab43ea2f6370ebd2e008812c8ad1ecaa3b20",
+    "incidents.json": "80c3fa197f8c85790236513c4617bba4674521153c3c20bfaba55c0c10b66e3f",
+    "repairs.json": "0f7383879551cb63db3ee0dfb9999632c944fdb221930f1af165e8cd77b32502",
+    "verification.json": "13fb5be13b6c29d9fd4b4f49d4b037758cfe2fae0a07451e85f29b73f9fd5a56",
+    "usage.json": "5a1aecfe9266a749c471e116361821c1197266cfc75dac4cd2ad7039fc576ded",
+    "morning-report.md": "0e280814b7fcb68ea58deee370980951ad685d307fe08320adbb22fc0b217fc6"
+  }
+}

@@ -1,0 +1,1881 @@
+[
+  {
+    "fingerprint": "97ffad7fbb9c7fd3",
+    "count": 132,
+    "first": "2026-12-22T10:22:19.148Z",
+    "last": "2026-12-22T17:12:19.153Z",
+    "classification": {
+      "status": 500,
+      "result": "normalization_failed",
+      "idType": "number",
+      "errorClass": "TypeError",
+      "site": {
+        "file": "sample/src/normalize.ts",
+        "function": "normalizeId",
+        "unavailableMethod": "trim"
+      }
+    },
+    "references": [
+      "max-safe",
+      "zero",
+      "numeric",
+      "numeric-repeat"
+    ],
+    "history": [
+      {
+        "cycleId": "cycle-001",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "new",
+        "repairRequested": true,
+        "startedAt": "2026-12-22T10:22:19.203Z",
+        "calls": [
+          {
+            "id": "cycle-001-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T10:22:20.029Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T10:22:31.706Z"
+          },
+          {
+            "id": "cycle-001-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T10:22:32.447Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T10:22:41.022Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "max-safe",
+            "zero",
+            "numeric"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T10:22:19.494Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T10:22:19.533Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T10:22:31.964Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T10:22:31.999Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T10:22:41.048Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "max-safe",
+              "originalRequestId": "460c5673-4afd-4da2-8db2-a599b90ebd89",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T10:22:19.467Z",
+                "requestId": "5c94dccb-bd9b-48cd-839e-dc2bb3bd0f46",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "4c08ba0a-cf7a-4ba7-bbff-ba9f48cdf49b",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T10:22:19.469Z",
+                "requestId": "23ce0ea7-a6ed-457f-8719-e72b3cf71b2d",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "numeric",
+              "originalRequestId": "b95b7f45-7c07-4c49-b810-19253f6f9562",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T10:22:19.470Z",
+                "requestId": "2851d34b-8df9-4829-a1a3-3c7bd43910d0",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "max-safe",
+              "zero",
+              "numeric"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "The normalizer calls trim on accepted nonnegative safe integer identifiers before converting them to decimal strings, causing a TypeError for numeric identifiers.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T10:22:31.999Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert accepted numeric identifiers directly to decimal strings and trim only string identifiers.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "Numeric zero is accepted and normalizes to the decimal string zero.",
+              "A maximum safe integer is accepted and normalizes without throwing.",
+              "Numeric nonnegative safe integer identifiers do not invoke string trimming.",
+              "String identifiers continue to trim surrounding whitespace before validation.",
+              "All 13 expected invalid identifiers remain rejected."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T10:22:19.345Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:19.354Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T10:22:19.396Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:19.414Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T10:22:19.440Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:19.494Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T10:22:19.524Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:31.922Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T10:22:31.955Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:31.964Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T10:22:31.990Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:31.999Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T10:22:32.023Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:41.048Z"
+          },
+          "repairIntent": {
+            "startedAt": "2026-12-22T10:22:41.078Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:41.091Z"
+          },
+          "baseline": {
+            "startedAt": "2026-12-22T10:22:41.119Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:42.441Z"
+          },
+          "repairWorker": {
+            "startedAt": "2026-12-22T10:22:42.486Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:22:51.884Z"
+          },
+          "verification": {
+            "startedAt": "2026-12-22T10:22:51.911Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:23:56.947Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T10:23:56.994Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T10:23:57.055Z"
+          }
+        },
+        "repair": {
+          "attempts": [
+            {
+              "number": 1,
+              "startedAt": "2026-12-22T10:22:42.497Z",
+              "outcome": "candidate",
+              "dispatchedAt": "2026-12-22T10:22:44.678Z",
+              "durationMs": 9236,
+              "completedAt": "2026-12-22T10:22:51.874Z"
+            }
+          ],
+          "intentAt": "2026-12-22T10:22:41.089Z",
+          "timeoutSeconds": 180,
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "baseline": {
+            "typecheck": true,
+            "build": true,
+            "mismatches": 3
+          },
+          "checks": {
+            "typecheck": true,
+            "build": true,
+            "mismatches": 0,
+            "compatibility": true,
+            "receiverTests": true,
+            "offlineSuite": true
+          },
+          "status": "VERIFIED_LOCAL",
+          "reason": "Human review required. Local evidence only; nothing applied or published.",
+          "digest": "92ce137e6d5629974ddad9800e0bf5be6302491f2c004e585985c9e8422f9556"
+        },
+        "endedAt": "2026-12-22T10:23:57.104Z"
+      },
+      {
+        "cycleId": "cycle-007",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "changed",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T11:22:19.187Z",
+        "calls": [
+          {
+            "id": "cycle-007-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T11:22:19.887Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T11:22:30.904Z"
+          },
+          {
+            "id": "cycle-007-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T11:22:31.446Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T11:22:39.912Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "max-safe",
+            "zero",
+            "numeric",
+            "numeric-repeat"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T11:22:19.410Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T11:22:19.444Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T11:22:30.958Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T11:22:30.991Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T11:22:39.936Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "max-safe",
+              "originalRequestId": "b86504f9-9d2e-4985-9ac9-d6c0bdf50c83",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T11:22:19.383Z",
+                "requestId": "af183c52-ccf9-4ff2-a9c0-10d20f4f5a9a",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "a814916d-2090-40b5-8bdf-e63be2e98a82",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T11:22:19.384Z",
+                "requestId": "e7d6cf9e-e601-4bf1-bbf6-6863de3a49ce",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "numeric",
+              "originalRequestId": "65534314-20f2-493a-86af-d858e8560892",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T11:22:19.385Z",
+                "requestId": "53c0fd75-a0e5-4c31-b716-72bf9c40127b",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "numeric-repeat",
+              "originalRequestId": "a4865f16-2d61-414d-8d66-4856bf72516c",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T11:22:19.389Z",
+                "requestId": "d35a9539-f2db-41f2-ad07-c0bfe6101293",
+                "ref": "numeric-repeat",
+                "expected": {
+                  "status": 200,
+                  "result": "duplicate"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "max-safe",
+              "zero",
+              "numeric",
+              "numeric-repeat"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "Valid nonnegative safe integer identifiers reach normalizeId as numbers, where trim is called despite trim being unavailable on numbers. String identifiers and validation rejection controls behave correctly.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T11:22:30.991Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert valid numeric identifiers to their string representation before applying string trimming in normalizeId.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "A zero numeric identifier is normalized without throwing.",
+              "A positive safe integer numeric identifier is normalized without throwing.",
+              "The maximum safe integer numeric identifier is normalized without throwing.",
+              "Equivalent string identifiers retain their existing normalization behavior.",
+              "Negative, noninteger, and unsafe numeric identifiers remain rejected."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T11:22:19.294Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:19.302Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T11:22:19.327Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:19.342Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T11:22:19.367Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:19.411Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T11:22:19.435Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:30.924Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T11:22:30.950Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:30.958Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T11:22:30.983Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:30.992Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T11:22:31.017Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:39.936Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T11:22:39.964Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T11:22:39.994Z"
+          }
+        },
+        "endedAt": "2026-12-22T11:22:40.042Z"
+      },
+      {
+        "cycleId": "cycle-012",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "changed",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T12:12:19.138Z",
+        "calls": [
+          {
+            "id": "cycle-012-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T12:12:19.852Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T12:12:49.608Z"
+          },
+          {
+            "id": "cycle-012-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T12:12:50.140Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T12:13:00.128Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "max-safe",
+            "zero",
+            "numeric"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T12:12:19.362Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T12:12:19.400Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T12:12:49.664Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T12:12:49.696Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T12:13:00.153Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "max-safe",
+              "originalRequestId": "34aa1ec6-a6f1-4a99-a473-9ed20d3351a5",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T12:12:19.337Z",
+                "requestId": "6dc0944b-bc84-4fba-83e6-1f8821f68d27",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "574565e1-dce8-4e41-bee3-ce4add2a34e8",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T12:12:19.338Z",
+                "requestId": "550be4ef-f10f-49a2-b20a-b10e43fa0382",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "numeric",
+              "originalRequestId": "29c9c175-c631-4edb-b304-63a9c94f99ae",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T12:12:19.339Z",
+                "requestId": "2c798d8b-e95d-4eda-8130-f94a12e9d37e",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "max-safe",
+              "zero",
+              "numeric"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "Numeric nonnegative safe integer identifiers are accepted by validation but normalization calls trim on numbers, causing TypeError failures.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T12:12:49.695Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert accepted numeric identifiers to strings before applying whitespace normalization.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "A zero numeric identifier normalizes without throwing and preserves the value as text.",
+              "A maximum safe integer numeric identifier normalizes without throwing and preserves all digits.",
+              "A whitespace-padded string identifier continues to normalize by removing surrounding whitespace.",
+              "Negative, fractional, unsafe integer, and nonnumeric identifiers remain rejected.",
+              "The rejection count remains thirteen for the documented invalid identifier cases."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T12:12:19.249Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:12:19.257Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T12:12:19.282Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:12:19.297Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T12:12:19.321Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:12:19.362Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T12:12:19.391Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:12:49.628Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T12:12:49.655Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:12:49.664Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T12:12:49.687Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:12:49.696Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T12:12:49.720Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:13:00.153Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T12:13:00.179Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T12:13:00.209Z"
+          }
+        },
+        "endedAt": "2026-12-22T12:13:00.262Z"
+      },
+      {
+        "cycleId": "cycle-017",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "periodic",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T13:02:19.133Z",
+        "calls": [
+          {
+            "id": "cycle-017-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T13:02:19.830Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T13:02:32.059Z"
+          },
+          {
+            "id": "cycle-017-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T13:02:32.599Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T13:02:41.106Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "numeric",
+            "zero",
+            "max-safe"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T13:02:19.355Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T13:02:19.392Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T13:02:32.116Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T13:02:32.148Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T13:02:41.141Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "numeric",
+              "originalRequestId": "99a29331-d494-44be-be8c-04b6b51a2f7d",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T13:02:19.331Z",
+                "requestId": "d062d93d-3e70-497c-a8fd-bce7a9136dc4",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "21f9c5ca-fc65-454c-ab00-a18aca13da41",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T13:02:19.332Z",
+                "requestId": "650effaf-47be-4cd7-abd3-f0e43752500d",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "max-safe",
+              "originalRequestId": "f9f453b1-c536-44e2-adb3-554597f0a902",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T13:02:19.333Z",
+                "requestId": "f86e4b46-0ccb-477c-8990-73c8a1fb35fe",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "numeric",
+              "zero",
+              "max-safe"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "The identifier normalizer calls trim on accepted numeric identifiers before converting them to decimal strings, causing TypeError failures for all numeric fixtures.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T13:02:32.148Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert accepted numeric identifiers directly to decimal strings before applying string trimming logic.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "Verify numeric identifiers normalize without TypeError failures.",
+              "Verify zero normalizes to its expected decimal identifier.",
+              "Verify the maximum safe integer normalizes to its expected decimal identifier.",
+              "Verify whitespace padded string identifiers retain existing trimming behavior.",
+              "Verify unsupported identifier values continue to be rejected."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T13:02:19.248Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:19.256Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T13:02:19.278Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:19.292Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T13:02:19.314Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:19.355Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T13:02:19.384Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:32.079Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T13:02:32.106Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:32.116Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T13:02:32.139Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:32.148Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T13:02:32.174Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:41.141Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T13:02:41.168Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:02:41.198Z"
+          }
+        },
+        "endedAt": "2026-12-22T13:02:41.249Z"
+      },
+      {
+        "cycleId": "cycle-022",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "periodic",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T13:52:19.173Z",
+        "calls": [
+          {
+            "id": "cycle-022-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T13:52:19.856Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T13:52:31.512Z"
+          },
+          {
+            "id": "cycle-022-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T13:52:32.052Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T13:52:40.418Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "numeric",
+            "zero",
+            "max-safe"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T13:52:19.390Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T13:52:19.426Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T13:52:31.570Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T13:52:31.604Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T13:52:40.445Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "numeric",
+              "originalRequestId": "fe00d004-8642-4e85-81b5-a57c46dfd1db",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T13:52:19.367Z",
+                "requestId": "4287e29a-46eb-45ef-a956-4394ae0b123c",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "89be5af9-4e00-4206-a265-2fadc49daeef",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T13:52:19.368Z",
+                "requestId": "bac809c6-44ed-4bb5-98c6-aa2e647301ca",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "max-safe",
+              "originalRequestId": "2607d9b1-8499-4c6b-abd1-8d082c4b83ad",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T13:52:19.369Z",
+                "requestId": "72ae74cd-3dbc-42df-a041-ee5d50fd2d2e",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "numeric",
+              "zero",
+              "max-safe"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "Valid nonnegative safe integer identifiers reach normalizeId as numbers, where trim is called without conversion. String identifiers and validation rejection controls behave as expected.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T13:52:31.604Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert accepted numeric identifiers to text before applying whitespace trimming in normalizeId.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "Verify zero is normalized successfully.",
+              "Verify a valid nonnegative numeric identifier is normalized successfully.",
+              "Verify the maximum safe integer identifier is normalized successfully.",
+              "Verify string identifiers retain their current trimming behavior.",
+              "Verify all thirteen invalid identifier controls remain rejected."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T13:52:19.278Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:19.286Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T13:52:19.309Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:19.325Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T13:52:19.348Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:19.390Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T13:52:19.417Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:31.534Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T13:52:31.561Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:31.570Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T13:52:31.595Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:31.604Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T13:52:31.631Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:40.446Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T13:52:40.473Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T13:52:40.505Z"
+          }
+        },
+        "endedAt": "2026-12-22T13:52:40.554Z"
+      },
+      {
+        "cycleId": "cycle-028",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "changed",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T14:52:19.178Z",
+        "calls": [
+          {
+            "id": "cycle-028-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T14:52:19.910Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T14:52:32.486Z"
+          },
+          {
+            "id": "cycle-028-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T14:52:33.042Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T14:52:41.710Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "numeric",
+            "zero",
+            "max-safe",
+            "numeric-repeat"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T14:52:19.405Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T14:52:19.442Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T14:52:32.555Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T14:52:32.589Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T14:52:41.741Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "numeric",
+              "originalRequestId": "76fa7ddc-138c-461c-946b-0b8a8cce804a",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T14:52:19.379Z",
+                "requestId": "6299ae7b-ccbc-461b-8163-7c52ef989fc1",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "7ef68e00-595b-4877-9b90-3fcbe3fc3aa3",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T14:52:19.381Z",
+                "requestId": "d38a9899-ec90-4524-af7e-d174e7f5880d",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "max-safe",
+              "originalRequestId": "8c50c2ed-55c8-4569-893d-1c29bcc673df",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T14:52:19.382Z",
+                "requestId": "bd4d3de9-88d4-44ed-a356-2432df4d34d8",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "numeric-repeat",
+              "originalRequestId": "e8e9c2a3-d866-4314-9527-c04b949dbd1d",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T14:52:19.384Z",
+                "requestId": "4d67339c-8784-403d-8a3c-40010fe36c11",
+                "ref": "numeric-repeat",
+                "expected": {
+                  "status": 200,
+                  "result": "duplicate"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "numeric",
+              "zero",
+              "max-safe",
+              "numeric-repeat"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "The identifier normalizer calls trim on numeric identifiers before converting nonnegative safe integers to decimal strings.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T14:52:32.589Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert nonnegative safe integer identifiers to decimal strings before applying text trimming.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "Numeric zero is accepted and normalizes to the decimal string zero.",
+              "A positive safe integer is accepted and normalizes to its decimal representation.",
+              "The maximum safe integer is accepted without precision loss.",
+              "Repeated numeric normalization produces the same result.",
+              "Negative, unsafe, and noninteger numeric identifiers remain rejected."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T14:52:19.293Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:19.300Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T14:52:19.322Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:19.338Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T14:52:19.362Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:19.405Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T14:52:19.433Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:32.520Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T14:52:32.546Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:32.555Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T14:52:32.580Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:32.589Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T14:52:32.615Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:41.741Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T14:52:41.768Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T14:52:41.800Z"
+          }
+        },
+        "endedAt": "2026-12-22T14:52:41.850Z"
+      },
+      {
+        "cycleId": "cycle-033",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "changed",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T15:42:19.158Z",
+        "calls": [
+          {
+            "id": "cycle-033-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T15:42:19.856Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T15:42:31.195Z"
+          },
+          {
+            "id": "cycle-033-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T15:42:31.732Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T15:42:40.573Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "numeric",
+            "zero",
+            "max-safe"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T15:42:19.392Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T15:42:19.424Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T15:42:31.253Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T15:42:31.285Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T15:42:40.605Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "numeric",
+              "originalRequestId": "220fc0ee-5280-4d85-91e1-9ee520f1ca0d",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T15:42:19.367Z",
+                "requestId": "49b716ee-ffc4-4e47-bbff-0e92dcbed7e5",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "5a9d7529-70cc-4e2e-b7b2-bd570e1a1e6f",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T15:42:19.368Z",
+                "requestId": "32832ba6-8e91-480a-8c22-3c0bf195309c",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "max-safe",
+              "originalRequestId": "2fb128ed-5801-4407-8f61-c398f8141d1a",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T15:42:19.370Z",
+                "requestId": "ca5014ab-9fd6-4071-b621-a483d73a7204",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "numeric",
+              "zero",
+              "max-safe"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "The ID normalizer calls trim on accepted nonnegative safe integer IDs before converting them to decimal strings, causing TypeError failures for numeric, zero, and maximum safe integer inputs.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T15:42:31.285Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert accepted nonnegative safe integer IDs directly to decimal strings without applying trim.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "Numeric IDs normalize to their decimal string values without throwing.",
+              "Zero normalizes to the string zero without throwing.",
+              "The maximum safe integer normalizes to its exact decimal string.",
+              "Existing rejection behavior remains unchanged for all 13 invalid inputs."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T15:42:19.282Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:19.289Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T15:42:19.311Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:19.327Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T15:42:19.349Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:19.392Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T15:42:19.416Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:31.219Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T15:42:31.246Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:31.253Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T15:42:31.277Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:31.285Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T15:42:31.308Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:40.605Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T15:42:40.634Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T15:42:40.666Z"
+          }
+        },
+        "endedAt": "2026-12-22T15:42:40.719Z"
+      },
+      {
+        "cycleId": "cycle-038",
+        "fingerprint": "97ffad7fbb9c7fd3",
+        "reason": "periodic",
+        "repairRequested": false,
+        "startedAt": "2026-12-22T16:32:19.202Z",
+        "calls": [
+          {
+            "id": "cycle-038-1",
+            "agent": "investigator",
+            "startedAt": "2026-12-22T16:32:19.898Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T16:32:30.048Z"
+          },
+          {
+            "id": "cycle-038-2",
+            "agent": "repair-lead",
+            "startedAt": "2026-12-22T16:32:30.593Z",
+            "retry": "none",
+            "result": "ok",
+            "endedAt": "2026-12-22T16:32:39.268Z"
+          }
+        ],
+        "case": {
+          "caseId": "case-001",
+          "fingerprint": "97ffad7fbb9c7fd3",
+          "evidenceRefs": [
+            "numeric",
+            "zero",
+            "max-safe"
+          ],
+          "stages": [
+            {
+              "timestamp": "2026-12-22T16:32:19.427Z",
+              "stage": "Controller: replay"
+            },
+            {
+              "timestamp": "2026-12-22T16:32:19.464Z",
+              "stage": "Investigator: started"
+            },
+            {
+              "timestamp": "2026-12-22T16:32:30.116Z",
+              "stage": "Investigator: diagnosis"
+            },
+            {
+              "timestamp": "2026-12-22T16:32:30.150Z",
+              "stage": "Investigator → Repair Lead"
+            },
+            {
+              "timestamp": "2026-12-22T16:32:39.303Z",
+              "stage": "Repair Lead: recommended"
+            }
+          ],
+          "replay": [
+            {
+              "ref": "numeric",
+              "originalRequestId": "a65bc75d-327b-4f41-b3bc-80b413aa258b",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T16:32:19.398Z",
+                "requestId": "850c5d73-e999-404c-bce9-6efef682340a",
+                "ref": "numeric",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "zero",
+              "originalRequestId": "c4637eda-4e82-4665-aac5-105b5e85ad33",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T16:32:19.401Z",
+                "requestId": "9a79b3b9-08eb-41cf-ba05-7c842c08b3ec",
+                "ref": "zero",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            },
+            {
+              "ref": "max-safe",
+              "originalRequestId": "1746a32a-0adb-47e4-ad25-8a2335fa6319",
+              "reproduced": true,
+              "event": {
+                "timestamp": "2026-12-22T16:32:19.403Z",
+                "requestId": "7de5f3fb-9476-40ec-b08a-2ae94bda41e8",
+                "ref": "max-safe",
+                "expected": {
+                  "status": 202,
+                  "result": "accepted"
+                },
+                "observed": {
+                  "status": 500,
+                  "result": "normalization_failed",
+                  "idType": "number",
+                  "errorClass": "TypeError",
+                  "site": {
+                    "file": "sample/src/normalize.ts",
+                    "function": "normalizeId",
+                    "unavailableMethod": "trim"
+                  }
+                },
+                "outcome": "unexpected",
+                "fingerprint": "97ffad7fbb9c7fd3"
+              }
+            }
+          ],
+          "status": "recommended",
+          "investigation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "evidenceRefs": [
+              "numeric",
+              "zero",
+              "max-safe"
+            ],
+            "expectedRejections": 13,
+            "reproduced": true,
+            "diagnosis": "normalizeId calls trim on accepted numeric IDs without converting them to decimal strings.",
+            "affectedFile": "sample/src/normalize.ts",
+            "confidence": "high"
+          },
+          "handoff": {
+            "timestamp": "2026-12-22T16:32:30.150Z",
+            "from": "Investigator",
+            "to": "Repair Lead"
+          },
+          "recommendation": {
+            "caseId": "case-001",
+            "fingerprint": "97ffad7fbb9c7fd3",
+            "decision": "recommend",
+            "correctiveAction": "Convert accepted numeric IDs to decimal strings before applying whitespace trimming in normalizeId.",
+            "files": [
+              "sample/src/normalize.ts"
+            ],
+            "validation": [
+              "Verify accepted positive numeric IDs normalize to their decimal string values.",
+              "Verify zero is rejected according to the existing ID validity rules.",
+              "Verify the maximum safe integer is accepted and normalizes without error.",
+              "Verify surrounding whitespace is removed from accepted string IDs.",
+              "Verify unsupported numeric values continue to be rejected."
+            ]
+          }
+        },
+        "receipts": {
+          "traffic": {
+            "startedAt": "2026-12-22T16:32:19.312Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:19.319Z"
+          },
+          "detection": {
+            "startedAt": "2026-12-22T16:32:19.342Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:19.357Z"
+          },
+          "case-001:replay": {
+            "startedAt": "2026-12-22T16:32:19.380Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:19.428Z"
+          },
+          "case-001:investigation": {
+            "startedAt": "2026-12-22T16:32:19.454Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:30.082Z"
+          },
+          "case-001:diagnosis": {
+            "startedAt": "2026-12-22T16:32:30.107Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:30.116Z"
+          },
+          "case-001:handoff": {
+            "startedAt": "2026-12-22T16:32:30.141Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:30.150Z"
+          },
+          "case-001:recommendation": {
+            "startedAt": "2026-12-22T16:32:30.174Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:39.303Z"
+          },
+          "report": {
+            "startedAt": "2026-12-22T16:32:39.330Z",
+            "executions": 1,
+            "completedAt": "2026-12-22T16:32:39.360Z"
+          }
+        },
+        "endedAt": "2026-12-22T16:32:39.405Z"
+      }
+    ],
+    "decision": "Review verified local patch"
+  }
+]

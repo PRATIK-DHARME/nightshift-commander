@@ -1,0 +1,36 @@
+[
+  {
+    "cycleId": "cycle-001",
+    "incident": "97ffad7fbb9c7fd3",
+    "attempts": [
+      {
+        "number": 1,
+        "startedAt": "2026-12-22T10:22:42.497Z",
+        "outcome": "candidate",
+        "dispatchedAt": "2026-12-22T10:22:44.678Z",
+        "durationMs": 9236,
+        "completedAt": "2026-12-22T10:22:51.874Z"
+      }
+    ],
+    "intentAt": "2026-12-22T10:22:41.089Z",
+    "timeoutSeconds": 180,
+    "caseId": "case-001",
+    "fingerprint": "97ffad7fbb9c7fd3",
+    "baseline": {
+      "typecheck": true,
+      "build": true,
+      "mismatches": 3
+    },
+    "checks": {
+      "typecheck": true,
+      "build": true,
+      "mismatches": 0,
+      "compatibility": true,
+      "receiverTests": true,
+      "offlineSuite": true
+    },
+    "status": "VERIFIED_LOCAL",
+    "reason": "Human review required. Local evidence only; nothing applied or published.",
+    "digest": "92ce137e6d5629974ddad9800e0bf5be6302491f2c004e585985c9e8422f9556"
+  }
+]

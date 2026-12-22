@@ -1,0 +1,141 @@
+{
+  "provider": "omega-cli:openai",
+  "reviews": 8,
+  "investigations": 8,
+  "handoffs": 8,
+  "calls": [
+    {
+      "id": "cycle-001-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T10:22:20.029Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T10:22:31.706Z"
+    },
+    {
+      "id": "cycle-001-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T10:22:32.447Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T10:22:41.022Z"
+    },
+    {
+      "id": "cycle-007-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T11:22:19.887Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T11:22:30.904Z"
+    },
+    {
+      "id": "cycle-007-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T11:22:31.446Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T11:22:39.912Z"
+    },
+    {
+      "id": "cycle-012-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T12:12:19.852Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T12:12:49.608Z"
+    },
+    {
+      "id": "cycle-012-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T12:12:50.140Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T12:13:00.128Z"
+    },
+    {
+      "id": "cycle-017-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T13:02:19.830Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T13:02:32.059Z"
+    },
+    {
+      "id": "cycle-017-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T13:02:32.599Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T13:02:41.106Z"
+    },
+    {
+      "id": "cycle-022-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T13:52:19.856Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T13:52:31.512Z"
+    },
+    {
+      "id": "cycle-022-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T13:52:32.052Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T13:52:40.418Z"
+    },
+    {
+      "id": "cycle-028-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T14:52:19.910Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T14:52:32.486Z"
+    },
+    {
+      "id": "cycle-028-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T14:52:33.042Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T14:52:41.710Z"
+    },
+    {
+      "id": "cycle-033-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T15:42:19.856Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T15:42:31.195Z"
+    },
+    {
+      "id": "cycle-033-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T15:42:31.732Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T15:42:40.573Z"
+    },
+    {
+      "id": "cycle-038-1",
+      "agent": "investigator",
+      "startedAt": "2026-12-22T16:32:19.898Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T16:32:30.048Z"
+    },
+    {
+      "id": "cycle-038-2",
+      "agent": "repair-lead",
+      "startedAt": "2026-12-22T16:32:30.593Z",
+      "retry": "none",
+      "result": "ok",
+      "endedAt": "2026-12-22T16:32:39.268Z"
+    }
+  ],
+  "omegaCalls": 16,
+  "omegaRetries": 0,
+  "workerAttempts": 1,
+  "tirionDispatches": 1,
+  "workerRetries": 0
+}
