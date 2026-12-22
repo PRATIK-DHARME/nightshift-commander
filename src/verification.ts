@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, rm, symlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { lstat, mkdtemp, readdir, realpath, rm, symlink } from 'node:fs/promises';
+import { userInfo } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { inWorktree } from './patch.js';
 import { isolated, isolation, IsolationError, type CommandResult } from './sandbox.js';
@@ -26,7 +27,7 @@ export function parseProbe(result: CommandResult) {
 // Source, validators and dependencies are read-only. Only loopback is up in
 // this network namespace. Build outputs never enter the inspected worktree.
 function verificationArgs(dir: string, dist: string) {
-  return [...isolation,
+  return [...isolation, '--setenv', 'HOME', '/tmp',
     '--proc', '/proc', '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
     ...['src', 'test', 'sample/src', 'sample/fixtures.ts', 'tsconfig.json', 'package.json'].flatMap(path =>
       ['--ro-bind', join(dir, path), `/workspace/${path}`]),
@@ -35,9 +36,27 @@ function verificationArgs(dir: string, dist: string) {
   ];
 }
 
-export async function checkSource(dir: string, candidate: boolean): Promise<Checks> {
-  const dist = await mkdtemp('/tmp/nightshift-build-');
+async function requirePrivateDirectory(path: string) {
+  const stat = await lstat(path);
+  if (!stat.isDirectory() || stat.uid !== userInfo().uid || (stat.mode & 0o777) !== 0o700 || await realpath(path) !== path) {
+    throw new IsolationError('Unsafe verification directory.');
+  }
+}
+
+// inWorktree creates a private per-attempt parent outside the audited source tree.
+export async function withBuildDirectory<T>(parent: string, operation: (dist: string) => Promise<T>) {
+  await requirePrivateDirectory(parent);
+  const dist = await mkdtemp(join(parent, 'build-'));
   try {
+    await requirePrivateDirectory(dist);
+    return await operation(dist);
+  } finally {
+    await rm(dist, { recursive: true, force: true });
+  }
+}
+
+export async function checkSource(dir: string, candidate: boolean): Promise<Checks> {
+  return withBuildDirectory(dirname(dir), async dist => {
     const args = verificationArgs(dir, dist);
     const run = (...command: string[]) => isolated([...args, ...command], 90_000);
     if ((await run('--version')).code !== 0) throw new IsolationError('Offline verification sandbox unavailable. Check bubblewrap user and network namespaces.');
@@ -57,9 +76,7 @@ export async function checkSource(dir: string, candidate: boolean): Promise<Chec
       checks.receiverTests = (await run('--test', 'dist/test/receiver.test.js')).code === 0;
     }
     return checks;
-  } finally {
-    await rm(dist, { recursive: true, force: true });
-  }
+  });
 }
 
 // The demo/crash tests assert that the *seeded* app fails exactly three times.

@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { chmod, lstat, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir, userInfo } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { auditTree, candidateSource, inWorktree, inspectCandidate, PatchError, ScopeError, sha256 } from '../src/patch.js';
+import { sameEvidenceRefs } from '../src/repair.js';
 import { repairTarget } from '../src/traffic.js';
-import { parseProbe, passed } from '../src/verification.js';
+import { parseProbe, passed, withBuildDirectory } from '../src/verification.js';
 import { IsolationError } from '../src/sandbox.js';
-import { requireTirionOAuth, workerTimeout } from '../src/worker.js';
+import { requireTirionOAuth, workerSandboxArgs, workerTimeout } from '../src/worker.js';
 import { demoOptions } from '../src/options.js';
 
 const worker = fileURLToPath(new URL('./repair-worker.js', import.meta.url));
@@ -87,6 +88,57 @@ for (const scenario of ['inflight', 'verification']) {
   });
 }
 
+test('verification builds are private, unique and removed even on failure', async () => {
+  const sha = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  await inWorktree(sha, async dir => {
+    const parent = dirname(dir);
+    const first = await withBuildDirectory(parent, async dist => {
+      const stat = await lstat(dist);
+      assert.equal(dirname(dist), parent);
+      assert.ok(stat.isDirectory());
+      assert.equal(stat.uid, userInfo().uid);
+      assert.equal(stat.mode & 0o777, 0o700);
+      return dist;
+    });
+    await assert.rejects(lstat(first), { code: 'ENOENT' });
+    let second = '';
+    await assert.rejects(withBuildDirectory(parent, async dist => {
+      second = dist;
+      await writeFile(join(dist, 'partial'), 'output');
+      throw new Error('build failed');
+    }), /build failed/);
+    assert.notEqual(second, first);
+    await assert.rejects(lstat(second), { code: 'ENOENT' });
+
+    const link = join(parent, 'link');
+    await symlink(parent, link);
+    await assert.rejects(withBuildDirectory(link, async () => assert.fail()), IsolationError);
+    await chmod(dir, 0o750);
+    await assert.rejects(withBuildDirectory(dir, async () => assert.fail()), IsolationError);
+  });
+});
+
+test('repair evidence requires exact, unique references in any order without mutating the inputs', () => {
+  const expected = ['numeric', 'zero', 'max-safe'];
+  const reported = ['zero', 'max-safe', 'numeric'];
+  assert.ok(sameEvidenceRefs(expected, reported));
+  assert.deepEqual(expected, ['numeric', 'zero', 'max-safe']);
+  assert.deepEqual(reported, ['zero', 'max-safe', 'numeric']);
+  for (const refs of [['zero'], [...expected, 'zero'], ['numeric', 'zero', 'zero'], ['numeric', 'zero', 'MAX-SAFE']]) {
+    assert.equal(sameEvidenceRefs(expected, refs), false);
+  }
+  assert.equal(sameEvidenceRefs(['zero', 'zero'], ['zero', 'zero']), false);
+});
+
+test('patch tokens must match continuously from the first character through the last', async () => {
+  const original = await readFile(repairTarget, 'utf8');
+  const body = 'if (typeof id === "string") return id.trim();\nreturn String(id);';
+  assert.doesNotThrow(() => candidateSource(original, body));
+  for (const invalid of ['@return id;', 'return @id;', 'return id;@', 'return idExtra;', 'return id/*skip*/;']) {
+    assert.throws(() => candidateSource(original, invalid), PatchError);
+  }
+});
+
 test('reject ignored/untracked entries, modified tests, links, and oversized changes', async () => {
   const sha = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   await inWorktree(sha, async (dir, original) => {
@@ -106,6 +158,26 @@ test('reject ignored/untracked entries, modified tests, links, and oversized cha
     const oversized = candidateSource(original, 'return id;\n'.repeat(41));
     await assert.rejects(inspectCandidate(dir, original, oversized), /40 changed lines/);
   });
+});
+
+test('Tirion uses a private ephemeral home and only OAuth storage is writable on the host', () => {
+  const args = workerSandboxArgs('/source', '/cli', '/dedicated/auth', '/dedicated/settings');
+  const home = '/nightshift-home/tirion';
+  const start = args.indexOf('--share-net');
+  assert.ok(args.includes('--unshare-all') && args.includes('--clearenv'));
+  assert.deepEqual(args.slice(start, start + 15), [
+    '--share-net', '--perms', '0700', '--tmpfs', '/nightshift-home', '--perms', '0700', '--dir', home,
+    '--setenv', 'HOME', '/nightshift-home', '--setenv', 'TIRION_HOME', home,
+  ]);
+  const mounts = args.flatMap((arg, i) => arg === '--bind' || arg === '--ro-bind' ? [args.slice(i, i + 3)] : []);
+  assert.deepEqual(mounts, [
+    ['--ro-bind', '/cli', '/bin/tirion'], ['--bind', '/dedicated/auth', `${home}/auth`],
+    ['--ro-bind', '/dedicated/settings', `${home}/config/user-settings.toml`],
+    ['--ro-bind', '/etc/resolv.conf', '/etc/resolv.conf'],
+    ['--ro-bind', '/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/certs/ca-certificates.crt'],
+    ['--ro-bind', `/source/${repairTarget}`, `/workspace/${repairTarget}`],
+  ]);
+  assert.deepEqual(args.slice(-3), ['--remount-ro', '/', '/bin/tirion']);
 });
 
 test('Tirion preflight requires exactly one healthy ChatGPT OAuth login', () => {

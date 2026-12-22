@@ -32,6 +32,11 @@ export type RepairState = {
 // environment variable or checkpoint can supply an executable or test double.
 export const repairServices = { runTirion, checkSource, originalSuite };
 
+export function sameEvidenceRefs(expected: string[], reported: string[]) {
+  const compare = (a: string, b: string) => a.localeCompare(b, 'en');
+  return new Set(expected).size === expected.length && isDeepStrictEqual(expected.toSorted(compare), reported.toSorted(compare));
+}
+
 function approvedEvidence(store: RunStore) {
   const { cases, events, incidents, gitSha } = store.state;
   const current = cases[0];
@@ -49,7 +54,7 @@ function approvedEvidence(store: RunStore) {
   const refs = failures.map(f => f.ref);
   const replay = compareReplay(incident, current.replay.flatMap(r => r.event ? [r.event] : []));
   if (!isDeepStrictEqual(current.replay, replay) || !replay.length || replay.some(r => !r.reproduced)
-    || !isDeepStrictEqual([...refs].sort(), [...report.data.evidenceRefs].sort())
+    || !sameEvidenceRefs(refs, report.data.evidenceRefs)
     || failures.some(f => f.outcome !== 'unexpected' || f.observed.site?.file !== repairTarget
       || !fixtures.some(fixture => fixture.ref === f.ref))) return;
   return { gitSha, investigation: report.data, recommendation: lead.data,

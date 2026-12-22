@@ -7,7 +7,7 @@ export class WorkerTimeout extends Error {}
 // string. Bubblewrap's PID namespace and parent-death signal also cover children.
 export const isolation = [
   '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent', '--new-session',
-  '--clearenv', '--cap-drop', 'ALL', '--dev', '/dev', '--tmpfs', '/tmp', '--setenv', 'HOME', '/tmp',
+  '--clearenv', '--cap-drop', 'ALL', '--dev', '/dev', '--tmpfs', '/tmp',
   '--setenv', 'NIGHTSHIFT_CHILD', '1', '--chdir', '/workspace',
 ];
 

@@ -43,7 +43,7 @@ test('valid numbers reach normalization; their end-to-end contract belongs to np
   for (const id of [0, 42, Number.MAX_SAFE_INTEGER]) {
     assert.deepEqual(eventSchema.parse({ id }), { id });
   }
-  for (const id of [NaN, Infinity, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+  for (const id of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
     assert.equal(eventSchema.safeParse({ id }).success, false);
   }
 });

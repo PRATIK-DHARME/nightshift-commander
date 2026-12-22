@@ -69,7 +69,7 @@ export function candidateSource(original: string, body: string) {
   const end = original.lastIndexOf('\n}');
   if (!original.includes('export function normalizeId(') || start < 0 || end <= start
     || !body.trim() || body.length > 2048 || /[^\x20-\x7e\n\t]/.test(body)) throw new PatchError('Invalid function body.');
-  const tokens = /\s+|(?:if|else|return|typeof|id|String|trim|toString)\b|'(?:string|number)?'|"(?:string|number)?"|===|!==|[.(){}?:;+]/gy;
+  const tokens = /\s+|(?:if|else|return|typeof|id|String|trim|toString)\b|'(?:string|number)?'|"(?:string|number)?"|===|!==|[.(){}?:;+]/y;
   let offset = 0;
   while (offset < body.length) {
     const token = tokens.exec(body);

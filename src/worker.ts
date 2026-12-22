@@ -41,12 +41,19 @@ async function workerSandbox(dir: string) {
       throw new IsolationError('Unsafe Tirion installation or dedicated OAuth home permissions.');
     }
   }
+  return workerSandboxArgs(dir, binary, auth, settings);
+}
+
+export function workerSandboxArgs(dir: string, binary: string, auth: string, settings: string) {
   // The static CLI needs provider networking but no shell, Git, /proc, tools
   // from the host, or writable project files. Only its dedicated OAuth state
   // can persist refreshes. Use an ephemeral home for everything else.
-  return [...isolation, '--share-net', '--setenv', 'TIRION_HOME', '/tmp/tirion',
-    '--ro-bind', binary, '/bin/tirion', '--bind', auth, '/tmp/tirion/auth',
-    '--ro-bind', settings, '/tmp/tirion/config/user-settings.toml',
+  const home = '/nightshift-home';
+  const tirion = `${home}/tirion`;
+  return [...isolation, '--share-net', '--perms', '0700', '--tmpfs', home,
+    '--perms', '0700', '--dir', tirion, '--setenv', 'HOME', home, '--setenv', 'TIRION_HOME', tirion,
+    '--ro-bind', binary, '/bin/tirion', '--bind', auth, `${tirion}/auth`,
+    '--ro-bind', settings, `${tirion}/config/user-settings.toml`,
     '--ro-bind', '/etc/resolv.conf', '/etc/resolv.conf',
     '--ro-bind', '/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/certs/ca-certificates.crt',
     '--ro-bind', join(dir, repairTarget), `/workspace/${repairTarget}`, '--remount-ro', '/', '/bin/tirion'];
