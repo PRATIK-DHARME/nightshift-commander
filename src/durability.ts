@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import type { AgentWorkflowCheckpoint, HandoffPendingApproval } from '@future-agi/omega-core';
 import type { CaseState } from './investigate.js';
+import type { RepairState } from './repair.js';
 import type { Incident, Observation } from './traffic.js';
 
 export class RecoveryError extends Error {}
@@ -13,11 +14,13 @@ const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 // New side effects (e.g. future repairs) must opt into retry only once they
 // have an explicit reconciliation strategy. These actions are local/idempotent.
 const retryable = new Set(['traffic', 'detection', 'replay', 'handoff', 'report']);
+export const repairActions = ['repairIntent', 'baseline', 'repairWorker', 'verification'] as const;
 export const caseActions = ['replay', 'investigation', 'diagnosis', 'handoff', 'recommendation'] as const;
 export type CaseAction = typeof caseActions[number];
 type Receipt = { startedAt: string; completedAt?: string; failedAt?: string; executions: number };
 export type RunState = {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
+  repair?: RepairState;
   revision: number;
   runId: string;
   gitSha: string;
@@ -82,7 +85,7 @@ export async function atomicWrite(path: string, contents: string) {
 
 function decode(text: string, runId: string): RunState {
   const { checksum, ...state } = JSON.parse(text);
-  if (checksum !== digest(JSON.stringify(state)) || ![1, 2].includes(state.version) || state.runId !== runId
+  if (checksum !== digest(JSON.stringify(state)) || ![1, 2, 3].includes(state.version) || state.runId !== runId
     || !Number.isSafeInteger(state.revision) || !/^[a-f0-9]{40,64}$/.test(state.gitSha)
     || !Array.isArray(state.events) || !Array.isArray(state.cases) || !Array.isArray(state.incidents)
     || state.incidents.some((i: Incident) => !/^case-\d{3}$/.test(i.caseId))
@@ -119,7 +122,7 @@ async function restore(path: string, runId: string) {
 
 function plan(state: RunState) {
   return ['traffic', 'detection', ...caseActions.flatMap(action =>
-    state.incidents.map(i => `${i.caseId}:${action}`)), 'report'];
+    state.incidents.map(i => `${i.caseId}:${action}`)), ...(state.version === 3 ? repairActions : []), 'report'];
 }
 
 export function executionCounts(state: RunState) {
@@ -139,7 +142,7 @@ export class RunStore {
     this.path = join(runtime, 'checkpoint.json');
   }
 
-  static async open(runtime: string, runId: string, gitSha: string, model: string, resume: boolean) {
+  static async open(runtime: string, runId: string, gitSha: string, model: string, resume: boolean, repair = false) {
     if (resume) {
       const state = await restore(join(runtime, 'checkpoint.json'), runId);
       if (!state.completedAt && (state.gitSha !== gitSha || state.model !== model)) {
@@ -147,7 +150,10 @@ export class RunStore {
       }
       for (const [key, receipt] of Object.entries(state.receipts)) {
         const action = key.split(':').at(-1)!;
-        const localDiagnosis = state.version === 2 && action === 'diagnosis';
+        // The repair controller reconciles its write-ahead worker intent;
+        // it never dispatches an attempt left running by another process.
+        if (state.version === 3 && repairActions.some(stage => stage === key)) continue;
+        const localDiagnosis = state.version >= 2 && action === 'diagnosis';
         if (!receipt.completedAt && !receipt.failedAt && !localDiagnosis && !retryable.has(action)) {
           throw new RecoveryError(`Unconfirmed model action ${key}; reconcile with provider before retrying. No automatic retry.`);
         }
@@ -162,7 +168,7 @@ export class RunStore {
       throw error;
     }
     const store = new RunStore(runtime, {
-      version: 2, revision: 0, runId, gitSha, model, startedAt: now(), updatedAt: now(), stage: 'created',
+      version: repair ? 3 : 2, revision: 0, runId, gitSha, model, startedAt: now(), updatedAt: now(), stage: 'created',
       receipts: {}, completed: [], pending: [], events: [], incidents: [], cases: [], handoffs: {}, history: [], recovery: [],
     });
     await store.save();

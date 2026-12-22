@@ -1,6 +1,6 @@
 # Nightshift Commander
 
-Night Shift Hackathon project. Nightshift connects the local webhook receiver to two live Omega agents and resumes interrupted investigations from disk. The standalone Phase 2 probe and Phase 1 smoke demo remain available. No workflow changes application code.
+Night Shift Hackathon project. Nightshift connects the local webhook receiver to two live Omega agents and resumes interrupted investigations from disk. The standalone Phase 2 probe and Phase 1 smoke demo remain available. Opt-in repair produces a reviewable local patch, never a change to the original checkout.
 
 ## Run locally
 
@@ -14,6 +14,36 @@ npm test
 ```
 
 `npm test` builds and runs offline with Node's test runner. Only tests use Omega's scripted provider. They exercise the actual Omega router, inspect what Repair Lead received, reopen disk state and check failure paths.
+
+## Phase 5 — Supervised local code repair
+
+This is a **live** command. It consumes Omega and Tirion model quota. Use a trusted Linux/WSL checkout with `npm ci`, the normal Omega login below, `/usr/bin/git`, Node 22.18+ at `/usr/bin/node`, and `/usr/bin/bwrap` with unprivileged user, PID and network namespaces enabled. Use a native, user-owned static Tirion executable at `$HOME/.local/bin/tirion` (not a PATH shim or symlink). The installed CLI supports `--prompt -` for noninteractive stdin.
+
+Provision a **new, dedicated** Tirion home outside the project. Do not copy your normal home, API keys, Git credentials, skills, hooks, MCP configuration or application state into it. From a terminal outside the checkout, choose **ChatGPT** (`chatgpt`) and a subscription-supported Build model during setup:
+
+```sh
+mkdir -m 700 "$HOME/.nightshift-tirion"
+TIRION_HOME="$HOME/.nightshift-tirion" "$HOME/.local/bin/tirion" auth login --setup
+TIRION_HOME="$HOME/.nightshift-tirion" "$HOME/.local/bin/tirion" auth status chatgpt --json
+```
+
+Keep the full JSON private. The isolated preflight requires exactly one entry in `data.statuses` with `provider: "chatgpt"`, `oauth: true`, `oauth_configured: true` and `status: "ok"`. It ignores unrelated fields. The worker uses the same profile via `--build-provider-profile chatgpt`.
+
+Run from the checkout, using a fresh ID. `NIGHTSHIFT_REPAIR_TIMEOUT_SECONDS` optionally sets the per-worker timeout (5–900 seconds, default 180).
+
+```sh
+npm run repair -- --run-id repair-01
+# Only after interruption, or to view an already completed decision:
+npm run resume -- --run-id repair-01
+```
+
+The repair graph requires one reproducible incident and an approved native handoff. A detached Git worktree is created from the recorded HEAD, not unstaged code. Use the same trusted commit and matching dependencies on resume. The baseline must build and reproduce 3/18 mismatches. The controller starts a single headless Tirion worker under bubblewrap. Only the target is exposed read-only, alongside sanitized evidence on stdin. The isolated static CLI has provider networking, a fresh temporary home, dedicated OAuth storage for refresh, and no shell, Git, main workspace, child agents or inherited environment. Missing isolation or authentication produces `HELD`, never an unsandboxed fallback.
+
+Tirion supplies only the new `normalizeId` function body. The supervisor admits a small expression vocabulary, checks tracked, ignored and untracked paths, links, modes and a 40-line change budget, then recreates the candidate in a separate worktree. At most two attempts are allowed, with another attempt only for rejected candidate output. A timeout fails; an unconfirmed invocation on resume is held for manual reconciliation. A completed candidate is never regenerated on resume.
+
+The identical trusted probe must reach 0/18. Candidate typecheck, build, original receiver tests, additional compatibility and negative checks run without external network in separate namespaces. The complete unmodified offline suite runs against the pristine recorded commit because investigation and recovery tests deliberately require the seeded defect. Neither suite is supplied by Tirion.
+
+`runs/<run-id>/` adds `repair.json`, `verification.json`, the decision in `events.jsonl` and `report.md`, and `candidate.patch` when a candidate passes scope checks. Check its SHA-256 against `repair.json`. Only `VERIFIED_LOCAL` passes the gates, and **human review is still required**. `HELD` and `FAILED` return nonzero. No code is applied, committed, pushed, merged or deployed. The unchanged `demo` command never invokes repair.
 
 ## Phase 4 — Durable execution and crash recovery
 
@@ -49,7 +79,7 @@ This is a **live** run that consumes model quota. It needs neither a separately 
 - The controller compares the complete response with the fixture contract. It groups mismatches by a fingerprint of the observed status, result, ID type, exception class and recognized failure site. Only fixed fixture references, structured outcomes and allowlisted diagnostic fields reach the agents, not bodies, raw IDs, headers or log text.
 - The controller verifies each unexpected failure group against the capture, runs the same sequence on a fresh listener once per case, and compares new evidence against the original observations. Neither agent has a replay tool. Replay traffic is not counted as new incidents.
 - Investigator receives the original failures, controls and actual replay comparisons. Its only tool is the native Omega handoff. The CLI adapter allows one syntax correction before dispatch for malformed or ambiguous handoff text, without echoing rejected text. It does not retry any executed tool or the workflow.
-- Omega's approval gate checks the case, fingerprint, cited fixtures, expected rejection count and replay claim before native handoff to Repair Lead. A recommendation needs matching replay, adequate confidence, source evidence and exactly one allowed file: `sample/src/normalize.ts`. Insufficient evidence escalates; invalid responses or provider failures fail closed. No scripted fallback or repair execution is available.
+- Omega's approval gate checks the case, fingerprint, cited fixtures, expected rejection count and replay claim before native handoff to Repair Lead. A recommendation needs matching replay, adequate confidence, source evidence and exactly one allowed file: `sample/src/normalize.ts`. Insufficient evidence escalates; invalid responses or provider failures fail closed. There is no scripted fallback, and only the separate `repair` command authorizes the repair workflow.
 - `runs/<run-id>/` contains sanitized `events.jsonl`, `investigation.json`, `recommendation.json` and `report.md`. Match case IDs and fixture refs across files. The SHA identifies the checkout's HEAD, not uncommitted edits. A failed agent stage exits nonzero and records its stage without exposing provider errors.
 - `.nightshift/runs/<run-id>/` holds private receiver logs, the durable workflow state and the `checkpoints.jsonl` stage history. Both runtime and generated reports are ignored by Git.
 

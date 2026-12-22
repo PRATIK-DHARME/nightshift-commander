@@ -1,17 +1,19 @@
 import { join } from 'node:path';
 import { AgentWorkflowRunner, defineWorkflow, FileOmegaDurableTaskJournalStore, toolStep } from '@future-agi/omega-core';
 import { createOmega, tool } from '@future-agi/omega-sdk';
-import { caseActions, RecoveryError, type RunStore } from './durability.js';
+import { caseActions, repairActions, RecoveryError, type RunStore } from './durability.js';
 
-const nodes = ['traffic', 'detection', ...caseActions, 'report'] as const;
-type Step = typeof nodes[number];
+const nodes = ['traffic', 'detection', ...caseActions] as const;
+type Step = typeof nodes[number] | typeof repairActions[number] | 'report';
 
 // The graph drives execution, not just logging. Each tool wraps a receipt-aware
 // controller operation. No workflow tools are registered on the model agents.
 export async function runGraph(store: RunStore, actions: Record<Step, () => Promise<void>>, pause: boolean) {
   const { state } = store;
   // Keep the original graph identity and edges for pre-upgrade paused runs.
-  const steps = state.version === 1 ? nodes.filter(n => n !== 'replay' && n !== 'investigation') : nodes;
+  const steps: Step[] = nodes.filter(n => state.version !== 1 || (n !== 'replay' && n !== 'investigation'));
+  if (state.version === 3) steps.push(...repairActions);
+  steps.push('report');
   const graph = defineWorkflow({
     name: 'Nightshift investigation', id: `nightshift-v${state.version}`,
     steps: steps.map(name => toolStep(name, tool({

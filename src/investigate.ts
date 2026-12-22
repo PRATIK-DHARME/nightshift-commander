@@ -19,7 +19,7 @@ const prose = z.string().min(8).max(600).refine(value => {
     && value.trim().length >= 8;
 });
 const identity = { caseId: z.string(), fingerprint: z.string() };
-const investigationSchema = z.strictObject({
+export const investigationSchema = z.strictObject({
   ...identity,
   evidenceRefs: z.array(z.string()).min(1).max(20),
   expectedRejections: z.int().nonnegative().max(20),
@@ -29,7 +29,7 @@ const investigationSchema = z.strictObject({
   confidence: z.enum(['low', 'medium', 'high']),
 });
 const escalationSchema = z.strictObject({ ...identity, decision: z.literal('escalate'), reason: prose });
-const recommendationSchema = z.discriminatedUnion('decision', [
+export const recommendationSchema = z.discriminatedUnion('decision', [
   escalationSchema,
   z.strictObject({
     ...identity, decision: z.literal('recommend'), correctiveAction: prose,
