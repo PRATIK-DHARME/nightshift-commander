@@ -1,67 +1,169 @@
 # Nightshift Commander
 
-Night Shift Hackathon project. Nightshift connects the local webhook receiver to two live Omega agents and resumes interrupted investigations from disk. The standalone Phase 2 probe and Phase 1 smoke demo remain available. Opt-in repair produces a reviewable local patch, never a change to the original checkout.
+[![GitHub Actions: Offline checks](https://github.com/PRATIK-DHARME/nightshift-commander/actions/workflows/ci.yml/badge.svg)](https://github.com/PRATIK-DHARME/nightshift-commander/actions)
+[![SonarQube Cloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=PRATIK-DHARME_nightshift-commander&metric=alert_status)](https://sonarcloud.io/project/overview?id=PRATIK-DHARME_nightshift-commander)
 
-## Run locally
+**Nightshift Commander turns repeated overnight webhook failures into one reproducible incident, an independently tested local patch and a morning decision for the on-call engineer.**
 
-Use Node.js 22.18+ and npm.
+Built for the **WeMakeDevs Night Shift hackathon** · [GitHub repository](https://github.com/PRATIK-DHARME/nightshift-commander)
+
+One defect can trigger hundreds of alerts while a team sleeps. By morning, the next engineer still has to separate repeats from new failures, reproduce the bug and decide whether a proposed fix is safe. Nightshift does that investigation against a local service and leaves the decision to a person.
+
+## Start Here for Judges
+
+**[Read the morning report](runs/night-01/morning-report.md)** first. The seven-hour run ended with **one pending human review**. The candidate is a patch file; nothing was applied to the original checkout, merged or deployed.
+
+| Question | Evidence |
+| --- | --- |
+| Did the shift run uninterrupted? | [Seven-hour execution evidence](runs/night-01/shift-summary.json) · [Run verification JSON](runs/night-01/run-verification.json) |
+| What happened every ten minutes? | [Timestamped cycle logs](runs/night-01/cycles.jsonl) · [Original HTTP deliveries](runs/night-01/events.jsonl) |
+| What did the agents decide? | [Incident and handoff history](runs/night-01/incidents.json) · [Model dispatches](runs/night-01/usage.json) |
+| What changed, and did it work? | [Candidate repair patch](runs/night-01/97ffad7fbb9c7fd3.patch) · [Repair checks](runs/night-01/repairs.json) · [Regression verification results](runs/night-01/verification.json) |
+| How is the repository checked? | [GitHub Actions](https://github.com/PRATIK-DHARME/nightshift-commander/actions) · [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=PRATIK-DHARME_nightshift-commander) |
+
+## Verified live execution: `night-01`
+
+**22 December 2026, UTC** · Execution Git SHA: [`c2ba9b9c84a1e49438e2deaf33972a26e1444c7b`](https://github.com/PRATIK-DHARME/nightshift-commander/commit/c2ba9b9c84a1e49438e2deaf33972a26e1444c7b)
+
+| Measure | Recorded result |
+| --- | --- |
+| Shift elapsed time | **7 hours uninterrupted** (25,200.058 s), 10:22:19.044–17:22:19.102 |
+| First to last original HTTP delivery | **6 h 50 min** (24,600.062 s), 10:22:19.110–17:12:19.172 |
+| Monitoring | **42/42 cycles** · 927 original HTTP deliveries · 132 unexpected outcomes |
+| Deduplication | **1 unique incident** · 131 duplicate cases suppressed |
+| Omega | 8 investigations · 8 native handoffs · 16 calls · 0 retries |
+| Tirion | 1 dispatch · 1 independently verified local repair (`VERIFIED_LOCAL`) |
+| Fixed 18-case probe | **3/18 baseline mismatches → 0/18 candidate mismatches** |
+| Fresh regression checks | **42/42 passed** with zero candidate mismatches and invalid inputs still rejected |
+| Run verdict | Integrity and qualification passed · 1 pending human review decision |
+
+The first slot started immediately. Slot 42 started 410 minutes later, and the scheduler waited until the seven-hour deadline. **Elapsed time includes waiting**; the delivery span is not continuous processing time. Replay and candidate traffic are separate from the 927 original deliveries. Call counts are controller observations, not provider billing records.
+
+### What failed, and where an agent got it wrong
+
+The [webhook contract](sample/fixtures.ts) accepts nonblank strings and non-negative safe integers. The [seeded defect](sample/src/normalize.ts) calls `.trim()` on numbers, producing HTTP 500 instead of 202. The cycle-001 candidate converts numbers with `String(id)` and trims only strings. The original receiver kept failing throughout the shift because the candidate ran separately.
+
+In **cycle-038**, Repair Lead's [validation advice](runs/night-01/incidents.json#L1817-L1831) incorrectly said: “Verify zero is rejected according to the existing ID validity rules.” In fact, [zero must normalize to `"0"`](sample/fixtures.ts#L16-L18). The agent's prose did not define the tests. The [independent cycle-038 result](runs/night-01/verification.json#L15290-L15306) records HTTP **202 accepted** for zero. [No new repair was requested](runs/night-01/incidents.json#L1661-L1665); all 42 checks used the same candidate digest.
+
+**Limits:** The requests were real loopback HTTP, but the inputs were synthetic and the fault was deliberately seeded. This run demonstrates one local repair against a known contract, not production traffic coverage, general-purpose remediation or a production rollout.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    S["Omega scheduler and shift controller"] --> W["Seeded HTTP workload on loopback"]
+    W --> D["Compare with contract and deduplicate incidents"]
+    D -->|Selected for review| R["Deterministic replay on a fresh receiver"]
+    R --> I["Omega Investigator"]
+    I -->|Validated native handoff| L["Omega Repair Lead"]
+    L -->|Eligible case and budget| B["Confirm baseline in a detached worktree"]
+    B --> T["Isolated Tirion repair worker"]
+    T -->|Function body only| V["Scope checks and independent verification"]
+    V -->|Verified local patch| A["Archived candidate"]
+    A --> C["Rebuild and recheck against the current batch"]
+    W -->|Same seeded inputs| C
+    S -.-> P["Durable shift and workflow checkpoints"]
+    I -.-> P
+    D --> E["Cycle evidence and decisions"]
+    C --> E
+    L -->|Recommendation or escalation| E
+    E --> M["Morning report"]
+    M --> H["Human approval required before any real change"]
+```
+
+### Who does what
+
+1. **Controller:** The [scheduler](src/shift.ts) uses Omega's `runDueOmegaDurableTaskSchedules` for unique slots, never overlaps cycles and skips expired windows instead of backfilling them. It [correlates HTTP responses with logs](src/traffic.ts) by request ID and fingerprints mismatches by status, result, ID type, exception class and failure site. It prioritizes new or changed groups, then periodic reviews. It replays the ordered batch itself; agents cannot choose URLs or send traffic.
+2. **Omega Investigator:** Receives structured failures, successful controls, expected rejections and replay comparisons, not raw request bodies. Its only tool is the native `omega_handoff`. The [controller checks](src/investigate.ts) the case, fingerprint, fixture references, rejection count and reproduction claim before saving the deferred handoff.
+3. **Omega Repair Lead:** Omega resumes the validated handoff with `resumeHandoff`. Repair Lead recommends a scoped change and validation steps, or escalates. Neither Omega agent edits files. This automated handoff approval is **not** approval to ship a fix.
+4. **Tirion at runtime:** For an eligible, reproducible case, the [repair supervisor](src/repair.ts) sends the source and sanitized evidence to a separate headless worker. Tirion returns only a proposed `normalizeId` body. The controller constructs the patch, runs trusted checks and records the decision. This narrow role is distinct from Tirion's use as the project's primary coding agent during development.
+
+## Safety and trust
+
+- **Isolation and credentials.** [Bubblewrap](src/sandbox.ts) clears the environment and drops capabilities. The [Tirion worker](src/worker.ts) gets a temporary home, read-only target source and settings, and separate writable OAuth storage for refresh. It has network access for the provider, but no host shell, Git, main checkout or subagents. Omega uses its own CLI login in a fresh working directory with project tools and MCP disabled.
+- **Patch scope.** The [patch inspector](src/patch.ts) allows only a restricted expression vocabulary inside `normalizeId` in `sample/src/normalize.ts`, with at most 40 added plus removed lines. It audits tracked, ignored and untracked paths, links, modes and index changes. Worktrees start at the recorded commit, not unstaged edits.
+- **Independent tests.** The [verifier](src/verification.ts) requires the original 3/18 failure, reconstructs the candidate in another worktree and checks typecheck, build, the same probe, receiver tests, compatibility and negative inputs with no external network. The complete offline suite runs on the **pristine commit** because some tests require the seeded defect. Tirion supplies neither tests nor verdicts.
+- **Continued verification.** Starting in the repair cycle, each batch checks the archived SHA-256, rebuilds the candidate and repeats that batch in a fresh network namespace. A changed digest, unavailable check or regression calls for human review. The fixed 18-case probe and these variable-size batches are different tests.
+- **Fail closed.** Missing isolation, invalid evidence, provider failure or an unconfirmed dispatch cannot authorize a repair. `HELD` and `FAILED` are not approvals. Monitoring can continue after a failed review. Live modes never substitute scripted responses, and even `VERIFIED_LOCAL` stops at human review.
+
+### Execution budgets
+
+Set these in the environment or a private `.env` before a shift. The default schedule is 7 hours (range 1–24) at 10-minute intervals (1–60).
+
+| Setting | Default | Limit |
+| --- | ---: | --- |
+| `NIGHTSHIFT_MAX_REVIEWS` | 8 | 0–24, spread across the shift; 0 disables agent reviews |
+| `NIGHTSHIFT_MAX_REPAIRS` | 2 | 0–2 distinct cases; 0 keeps reviews only |
+| `NIGHTSHIFT_MAX_ATTEMPTS` | 2 | 1–2 per case; retry only for rejected candidate output |
+| `NIGHTSHIFT_REPAIR_TIMEOUT_SECONDS` | 180 | 5–900 seconds per worker |
+
+[Review accounting](src/shift-review.ts) distinguishes initial calls, syntax corrections and rate-limit retries (at most two rate-limit retries per review, after 2 s and 4 s). A host-wide lock allows one Tirion worker at a time, with one model request per invocation. Timeouts, quota failures and uncertain worker outcomes do not trigger another repair attempt.
+
+## Installation and reproduction
+
+### Inspect the published run without credentials
+
+A clone contains the ten published files in [runs/night-01/](runs/night-01/). No installation or model access is needed to read them. From the repository root, count the records and compare the patch hash with `digest` in [repairs.json](runs/night-01/repairs.json):
 
 ```sh
-npm ci
+wc -l runs/night-01/cycles.jsonl runs/night-01/events.jsonl
+sha256sum runs/night-01/97ffad7fbb9c7fd3.patch
+```
+
+The [shift summary](runs/night-01/shift-summary.json) also lists hashes for the logs, JSON summaries and report. These comparisons check consistency, **not independent proof of the host clock or provenance**.
+
+**Do not run `verify-run` or `report` on the published ID.** Both [commands](src/shift-evidence.ts) require the original private `.nightshift/runs/<id>/shift.json` and `manifest.sha256` alongside `runs/<id>/`. They write the verdict or regenerate the report. A public clone lacks that private state. Use them on your own runs after the runner exits, and keep both directories intact.
+
+### Offline setup and rehearsal — no model quota
+
+Use a trusted, clean Git checkout on Linux or WSL Linux, Node.js **22.18+**, npm and `/usr/bin/git`. Run from the repository root. Use a fresh ID for every new run; retain it for verification or recovery.
+
+```sh
+npm ci --ignore-scripts
 npm run typecheck
 npm run build
 npm test
+npm run test:recovery
+
+rehearsal="rehearsal-$(date +%s)"
+npm run rehearse -- --run-id "$rehearsal"
+npm run verify-run -- --run-id "$rehearsal"
+npm run report -- --run-id "$rehearsal"
 ```
 
-`npm test` builds and runs offline with Node's test runner. Only offline tests and the explicitly offline rehearsal use scripted providers. They exercise the actual Omega router, inspect what Repair Lead received, reopen disk state and check failure paths.
+`npm test` builds and runs the offline Node test suite. `test:recovery` runs just the recovery tests, including a real worker kill. The three-cycle offline rehearsal uses real local HTTP, replay and Omega routing with scripted model responses. It never launches Tirion or claims a verified patch. **Both offline and live rehearsals are non-qualifying**: a complete rehearsal can exit verification successfully with `qualified: false`.
 
-## Phase 6 — Autonomous night shift
-
-Use a trusted, clean Git checkout on Linux/WSL. Install Node 22.18+, npm and `/usr/bin/git`, run `npm ci`, and keep the machine awake with a stable clock and local disk. For live runs also complete **both** OAuth setups below (Omega CLI on PATH using `omega-cli:openai` and the dedicated ChatGPT Tirion home), and check the Phase 5 Node and Bubblewrap prerequisites. Use a persistent terminal such as `tmux`. No daemon or external webhook server is needed.
+<details>
+<summary>Reproduce the seeded failure without an agent</summary>
 
 ```sh
-# Offline by default: three real local HTTP batches and Omega workflows, no model calls.
-npm run rehearse -- --run-id rehearsal-01
-npm run verify-run -- --run-id rehearsal-01
-
-# Optional offline namespace integration check (requires working Bubblewrap).
-npm run build && node --test dist/test/isolated-reuse.js
-
-# Explicitly LIVE rehearsal: three accelerated cycles; consumes Omega/Tirion quota.
-npm run rehearse:live -- --run-id rehearsal-live-01
-
-# LIVE: leave this process running for seven hours. Use a new ID for each new shift.
-npm run shift -- --run-id night-01 --hours 7 --interval-minutes 10
-# After the runner releases ownership:
-npm run report -- --run-id night-01
-npm run verify-run -- --run-id night-01
+npm run probe
 ```
 
-Both rehearsal modes are **non-qualifying** and cannot be resumed as overnight runs. The offline provider supplies deterministic responses through the real Omega router, replay, approval gate and Repair Lead. It never launches Tirion or claims a verified patch. Live modes never substitute a test provider. These commands do not publish, apply or deploy changes.
+The probe starts its own receiver. **Exit 1 is expected** on the unchanged checkout: `numeric`, `zero` and `max-safe` return 500 instead of 202. To inspect individual requests manually:
 
-### Cadence and cost controls
+```sh
+npm run receiver          # Terminal 1: http://127.0.0.1:8787/events
+npm run generate          # Terminal 2: all 18 fixtures in order
+npm run generate -- zero  # Terminal 2: one named fixture
+```
 
-- Defaults: 7 hours (1–24), 10 minutes (1–60), 42 slots starting immediately. Omega 1.8.3 `runDueOmegaDurableTaskSchedules` queues unique epochs. Like [Cookbook 41](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/41-nightly-scheduled-agent/index.mjs), the controller persists its own last successful scheduled deadline. It uses the in-process durable graph for native OAuth handoffs, not the cookbook's echo worker or simulated clock. The runner waits for real deadlines, skips expired windows instead of backfilling them, never overlaps work, and lets a running cycle settle before exiting.
-- Each seed reproduces a fresh ordered batch on a new loopback receiver: varied strings and integers, duplicate bursts, zero and safe-integer boundaries, compatibility, malformed/invalid payloads and periodic numeric repeats. Receipts and actual mismatches, not timer ticks, count as work. Reviews prioritize new or changed failure groups; otherwise they reassess fresh evidence with prior occurrence and regression counts.
-- Set environment variables or use `.env`: `NIGHTSHIFT_MAX_REVIEWS=8` (0–24, at most one per cycle and spread across the shift), `NIGHTSHIFT_MAX_REPAIRS=2` (0–2 different cases), `NIGHTSHIFT_MAX_ATTEMPTS=2` (1–2 per case), `NIGHTSHIFT_REPAIR_TIMEOUT_SECONDS=180` (5–900). Zero reviews disables agents; zero repairs keeps reviews only. A host-wide lock permits **one** repair worker. The provider must be `NIGHTSHIFT_MODEL=omega-cli:openai` for a live shift.
-- A review is not one API call. Usage records Omega CLI dispatches and separates corrections and rate-limit retries (at most two per review, 2s then 4s), worker attempts and Tirion model-command dispatches. These are controller observations, not provider billing or hidden client retries. Auth checks are not counted as model calls. Quota errors, timeouts and uncertain worker outcomes never authorize another repair. Monitoring continues after individual failures.
-- Verified patches are archived by fingerprint. Every following batch checks the archived SHA-256, reconstructs and inspects the candidate against the original commit, builds it in isolation and repeats the exact HTTP workload in a fresh network namespace. Invalid-input regressions, digest mismatches and unavailable checks require human review.
+`POST /events` accepts JSON up to 16 KiB with just `id`. Strings are trimmed without losing leading zeros. Non-negative safe integers should become decimal strings. First deliveries return 202, normalized duplicates 200 and invalid inputs 400. Restart the receiver to clear its in-memory duplicate set. The generator reports responses; the probe checks the contract. Keep `sample/runtime/application.jsonl` private.
 
-### Recovery, evidence and troubleshooting
+</details>
 
-Repeat the **same command** with the same Git revision, ID and budgets after a restart. An abstract Unix socket excludes a second owner. SIGINT/SIGTERM request a stop at a safe boundary. A restart records the interruption, reconciles queued work with private receipts and leaves unknown external actions for manual review. Completed runs are not replayed. Never edit or share `.nightshift/runs/<id>/`: it holds owner-only checkpoints, the evidence commitment and per-review Omega journals. Do not reuse IDs from other commands.
+### Live authentication and prerequisites
 
-`runs/<id>/` contains `events.jsonl`, `cycles.jsonl`, `incidents.json`, `repairs.json`, `verification.json`, `usage.json`, `shift-summary.json`, `morning-report.md`, `run-verification.json` and any verified `.patch` files. Snapshots are flushed after each cycle. Timestamps are UTC, with IST in the briefing. `report` rebuilds the Markdown from checked evidence. `verify-run` independently correlates deliveries, seeds, receipts, time windows, usage, regressions and patch digests with the local manifest commitment. Preserve both directories. This detects edited public files, not a hostile machine owner controlling the clock and private state.
+**Omega:** Install the `omega` CLI on `PATH` (tested with 1.8.3) and sign in under the same OS account as the runner. The repository pins the Omega SDK packages at 1.8.3. Skip login if already configured.
 
-A qualifying verdict requires a complete live run, **more than 21,600 elapsed seconds** and at least six hours between real delivery timestamps, distributed successful handoffs, consistent evidence, no missing slots, interruptions, duplicate dispatches, unexplained gaps or failed candidate rechecks. A completed rehearsal can exit verification successfully but always reports `qualified: false`. A non-qualifying live run exits verification nonzero. Check the JSON verdict before claiming unattended execution.
+```sh
+omega auth login --openai --oauth
+omega auth status
+```
 
-If ownership is busy, wait for the original local runner. If the revision/configuration differs, restore it instead of deleting receipts. For missing calls check the local Omega subscription and limits; for `HELD` check dedicated login, static binary, directory ownership and namespace support. Do not disable isolation. A sleeping host or a slow cycle may miss slots: preserve the evidence and use a fresh ID for another qualifying attempt.
+The default [CLI adapter](src/provider.ts) uses stored OpenAI OAuth, rejects a gateway override and removes OpenAI API key and base URL overrides from the child environment. No `.env` or OpenAI API key is required. Live rehearsals and shifts require `NIGHTSHIFT_MODEL=omega-cli:openai`. For standalone `smoke` or `demo`, [`.env.example`](.env.example) also shows explicit Ollama and Groq alternatives. Ollama needs an installed tool-capable model; Groq needs `GROQ_API_KEY`. Neither is an automatic fallback.
 
-## Phase 5 — Supervised local code repair
-
-This is a **live** command. It consumes Omega and Tirion model quota. Use a trusted Linux/WSL checkout with `npm ci`, the normal Omega login below, `/usr/bin/git`, Node 22.18+ at `/usr/bin/node`, and `/usr/bin/bwrap` with unprivileged user, PID and network namespaces enabled. Use a native, user-owned static Tirion executable at `$HOME/.local/bin/tirion` (not a PATH shim or symlink). The installed CLI supports `--prompt -` for noninteractive stdin.
-
-Provision a **new, dedicated** Tirion home outside the project. Do not copy your normal home, API keys, Git credentials, skills, hooks, MCP configuration or application state into it. From a terminal outside the checkout, choose **ChatGPT** (`chatgpt`) and a subscription-supported Build model during setup:
+**Tirion:** For live repair, also install Node 22.18+ at `/usr/bin/node`, `/usr/bin/bwrap` with unprivileged user, PID and network namespaces, and a user-owned static Tirion executable at `$HOME/.local/bin/tirion` (not a shim or symlink). It must support noninteractive `--prompt -`. From **outside the checkout**, create a new dedicated home, select ChatGPT (`chatgpt`) and a subscription-supported Build model:
 
 ```sh
 mkdir -m 700 "$HOME/.nightshift-tirion"
@@ -69,114 +171,68 @@ TIRION_HOME="$HOME/.nightshift-tirion" "$HOME/.local/bin/tirion" auth login --se
 TIRION_HOME="$HOME/.nightshift-tirion" "$HOME/.local/bin/tirion" auth status chatgpt --json
 ```
 
-Keep the full JSON private. The isolated preflight requires exactly one entry in `data.statuses` with `provider: "chatgpt"`, `oauth: true`, `oauth_configured: true` and `status: "ok"`. It ignores unrelated fields. The worker uses the same profile via `--build-provider-profile chatgpt`.
+Keep the output private. Preflight expects exactly one `data.statuses` entry with `provider: "chatgpt"`, `oauth: true`, `oauth_configured: true` and `status: "ok"`. Never copy your normal home, credentials, hooks, skills or MCP configuration into this directory. Keep `.env`, `.omega/` and `.nightshift/` private. If isolation fails, fix the installation or permissions rather than disabling the sandbox.
 
-Run from the checkout, using a fresh ID. `NIGHTSHIFT_REPAIR_TIMEOUT_SECONDS` optionally sets the per-worker timeout (5–900 seconds, default 180).
-
-```sh
-npm run repair -- --run-id repair-01
-# Only after interruption, or to view an already completed decision:
-npm run resume -- --run-id repair-01
-```
-
-The repair graph requires one reproducible incident and an approved native handoff. A detached Git worktree is created from the recorded HEAD, not unstaged code. Use the same trusted commit and matching dependencies on resume. The baseline must build and reproduce 3/18 mismatches. The controller starts a single headless Tirion worker under bubblewrap. Only the target is exposed read-only, alongside sanitized evidence on stdin. The isolated static CLI has provider networking, a fresh temporary home, dedicated OAuth storage for refresh, and no shell, Git, main workspace, child agents or inherited environment. Missing isolation or authentication produces `HELD`, never an unsandboxed fallback.
-
-Tirion supplies only the new `normalizeId` function body. The supervisor admits a small expression vocabulary, checks tracked, ignored and untracked paths, links, modes and a 40-line change budget, then recreates the candidate in a separate worktree. At most two attempts are allowed, with another attempt only for rejected candidate output. A timeout fails; an unconfirmed invocation on resume is held for manual reconciliation. A completed candidate is never regenerated on resume.
-
-The identical trusted probe must reach 0/18. Candidate typecheck, build, original receiver tests, additional compatibility and negative checks run without external network in separate namespaces. The complete unmodified offline suite runs against the pristine recorded commit because investigation and recovery tests deliberately require the seeded defect. Neither suite is supplied by Tirion.
-
-`runs/<run-id>/` adds `repair.json`, `verification.json`, the decision in `events.jsonl` and `report.md`, and `candidate.patch` when a candidate passes scope checks. Check its SHA-256 against `repair.json`. Only `VERIFIED_LOCAL` passes the gates, and **human review is still required**. `HELD` and `FAILED` return nonzero. No code is applied, committed, pushed, merged or deployed. The unchanged `demo` command never invokes repair.
-
-## Phase 4 — Durable execution and crash recovery
-
-On Ubuntu or WSL Linux, use the same Git checkout, Node version, model and Omega login for both commands. Start with an unused run ID. These commands use **live** model quota.
+Optional **offline** namespace check, back in the checkout:
 
 ```sh
-npm run demo -- --run-id crash-01 --pause-after diagnosis
+npm run build && node --test dist/test/isolated-reuse.js
 ```
 
-Wait for **PAUSED after diagnosis**. In another terminal, run `kill -KILL <PID>` with the printed **Node worker PID**, not the npm or shell PID. The worker has synced its diagnosis and Omega's pending handoff. Repair Lead has not run. After the worker dies:
+### Live commands — consume model quota
+
+These are **alternatives**, not required setup steps. `smoke` and `demo` use Omega only. `repair`, `rehearse:live` and `shift` can also dispatch Tirion. No separate receiver is needed.
 
 ```sh
-npm run resume -- --run-id crash-01
+npm run smoke                                      # Synthetic Omega handoff
+npm run demo                                       # HTTP investigation, no repair
+npm run repair -- --run-id "repair-$(date +%s)"    # One supervised local repair run
+npm run rehearse:live -- --run-id "live-$(date +%s)"  # Three accelerated cycles
 ```
 
-Resume skips the completed work, approves the saved handoff, runs Repair Lead and publishes the report. The pause applies only to the original invocation. This is a single run, not a polling service: a paused worker can wait six hours or longer without periodic model calls. There is no application expiry on the checkpoint. Resume still requires a working provider login. Repeating resume after completion reads the existing result without calling either model. Run `npm run test:recovery` for the offline version: separate Node workers, real loopback traffic, scripted model responses and actual `SIGKILL`.
-
-- **Omega execution:** `AgentWorkflowRunner` runs the graph with synchronous `onCheckpoint` persistence, a durable task journal and a breakpoint after diagnosis. `runner.resume` restores the saved graph frontier. Investigator defers approval; `resumeHandoff` verifies Omega's pending record before dispatch. The graph tools are isolated from model tools.
-- **Private state:** `.nightshift/runs/<run-id>/checkpoint.json` contains the Omega checkpoint, evidence, case IDs, Git SHA, timestamps, pending work, stage receipts and execution counts. The controller checkpoints replay before the first model call. The Investigator receipt saves the validated pending Omega handoff; the diagnosis step records its findings without another inference. Completed replay receipts are reused even if the graph checkpoint was interrupted. File and directory sync plus atomic rename protect each generation. A complete, checksummed `.next` can be reconciled after a kill; a torn scratch file cannot replace the committed state.
-- **Ownership and retry:** one worker binds a run-specific abstract Unix socket on the local host. The kernel releases it even on `SIGKILL`. This is not a distributed lock. Missing, corrupt or incompatible checkpoints stop execution. If a worker dies after dispatch but before a model receipt can be confirmed, resume stops for manual reconciliation rather than risk a second billable call. Local incomplete operations can be retried. Do not edit or share private runtime data.
-- **Recovery evidence:** `runs/<run-id>/recovery.jsonl` records UTC restore and completion events, skipped actions and counts. The four Phase 3 artifacts retain the original run and case IDs. A normal `npm run demo` also checkpoints, with an automatically generated ID and no pause.
-
-## Phase 3 — Autonomous incident investigation
-
-From a Git checkout, with the Omega CLI and stored OpenAI OAuth login described below:
+For a seven-hour run, keep the machine awake with a stable clock and local disk. Use a persistent terminal such as `tmux`. Save the ID printed below so you can restart with the same value if necessary.
 
 ```sh
-npm run demo
+shift_id="shift-$(date +%s)"
+echo "$shift_id"
+npm run shift -- --run-id "$shift_id" --hours 7 --interval-minutes 10
+
+# After the runner releases ownership; neither command calls a model.
+npm run verify-run -- --run-id "$shift_id"
+npm run report -- --run-id "$shift_id"
 ```
 
-This is a **live** run that consumes model quota. It needs neither a separately running server nor an OpenAI API key. The controller sends the 18 ordered fixtures to an ephemeral loopback receiver, correlates replies with application logs by request ID, and closes the listener in a `finally` block. The current defect yields 3 successes (including one valid duplicate delivery), 12 expected rejections and 3 unexpected failures: one incident plus two recurrences.
+`verify-run` checks the manifest, delivery records, seeds, timestamps, receipts, budgets, patch digests and regression results. It does not rerun the agents. [Qualification](src/verify-shift.ts) requires a complete live shift, more than six hours elapsed, at least six hours between deliveries, distributed successful handoffs, no interruptions, missing slots, unexplained gaps or duplicate external actions, and passing repair checks where applicable. A non-qualifying live shift exits verification nonzero.
 
-- The controller compares the complete response with the fixture contract. It groups mismatches by a fingerprint of the observed status, result, ID type, exception class and recognized failure site. Only fixed fixture references, structured outcomes and allowlisted diagnostic fields reach the agents, not bodies, raw IDs, headers or log text.
-- The controller verifies each unexpected failure group against the capture, runs the same sequence on a fresh listener once per case, and compares new evidence against the original observations. Neither agent has a replay tool. Replay traffic is not counted as new incidents.
-- Investigator receives the original failures, controls and actual replay comparisons. Its only tool is the native Omega handoff. The CLI adapter allows one syntax correction before dispatch for malformed or ambiguous handoff text, without echoing rejected text. It does not retry any executed tool or the workflow.
-- Omega's approval gate checks the case, fingerprint, cited fixtures, expected rejection count and replay claim before native handoff to Repair Lead. A recommendation needs matching replay, adequate confidence, source evidence and exactly one allowed file: `sample/src/normalize.ts`. Insufficient evidence escalates; invalid responses or provider failures fail closed. There is no scripted fallback, and only `repair` or explicit live Phase 6 operation authorizes the repair workflow.
-- `runs/<run-id>/` contains sanitized `events.jsonl`, `investigation.json`, `recommendation.json` and `report.md`. Match case IDs and fixture refs across files. The SHA identifies the checkout's HEAD, not uncommitted edits. A failed agent stage exits nonzero and records its stage without exposing provider errors.
-- `.nightshift/runs/<run-id>/` holds private receiver logs, the durable workflow state and the `checkpoints.jsonl` stage history. Both runtime and generated reports are ignored by Git.
+## Crash recovery
 
-## Phase 2 — Reproduce the webhook incident
+The [Omega workflow](src/engine.ts) journals steps and saves synchronous checkpoints. The [run store](src/durability.ts) persists the graph position, pending handoff, case IDs, evidence, revision and action receipts in `.nightshift/runs/<id>/checkpoint.json`. It writes a checksummed generation, syncs it, renames it atomically and syncs the directory. A torn `.next` file cannot replace the committed checkpoint. A run-specific abstract Unix socket excludes a competing local owner; the kernel releases it even after `SIGKILL`.
+
+### Kill and resume an investigation
+
+Use `npm run test:recovery` for the [offline demonstration](test/recovery.test.ts). The manual version below **uses live Omega quota**. In terminal 1:
 
 ```sh
-npm run receiver          # terminal 1: http://127.0.0.1:8787/events
-npm run generate          # terminal 2: deliver all 18 fixtures in order
-npm run generate -- zero  # replay one named case
+crash_id="crash-$(date +%s)"
+npm run demo -- --run-id "$crash_id" --pause-after diagnosis
 ```
 
-The receiver accepts `POST /events` with `Content-Type: application/json` and a body of up to 16 KiB containing just `id`. Strings must remain non-empty after trimming; `" 0042 "` becomes `"0042"`. Non-negative safe integers should become decimal strings. First deliveries return **202**, duplicates of a normalized ID **200**, and malformed JSON or invalid IDs **400**. The duplicate set is in memory: restart the receiver for a clean sequence. The `duplicate` case follows `string`.
-
-**Intentionally broken:** `sample/src/normalize.ts` calls `.trim()` on valid numbers. The generator reports HTTP outcomes without treating the seeded 500s as delivery failures. See `sample/fixtures.ts` for exact bodies and intended outcomes.
+Wait for **`PAUSED after diagnosis`**. In terminal 2, run `kill -KILL <PID>`, replacing `<PID>` with the printed **Node worker PID**, not npm's or the shell's PID. The replay, Investigator diagnosis and deferred native handoff are already on disk. Repair Lead has not run. Once the worker exits, return to terminal 1 with the same revision, dependencies, model and login:
 
 ```sh
-npm run probe
+npm run resume -- --run-id "$crash_id"
+cat "runs/$crash_id/recovery.jsonl"
+npm run resume -- --run-id "$crash_id"  # Completed result; no new model calls
 ```
 
-The independent probe starts and closes its own loopback receiver on an ephemeral port. It compares every response with the intended contract. **Exit 1 is expected now:** `numeric`, `zero` and `max-safe` return 500 instead of 202. The probe exits 0 only when all cases match. No live provider or separately running receiver is needed.
+Omega restores the saved workflow position. Receipts skip capture, detection, replay, investigation and diagnosis. The controller validates the pending handoff, runs Repair Lead and writes the report. `recovery.jsonl` records skipped actions and execution counts. An interrupted standalone `repair` also uses `npm run resume -- --run-id` followed by its original ID; unfinished model work can consume quota. Missing or incompatible checkpoints stop recovery. An unconfirmed external dispatch requires manual reconciliation rather than a second billable call.
 
-`sample/runtime/application.jsonl` is private, append-only evidence. Match a request ID to the UTC timestamp, replay reference, status and result. Normalization failures include the ID type, error class and failure site. Replay a named fixture using `npm run generate -- <replayRef>` against the running receiver. Raw payloads and credentials are not logged.
+**For a shift**, repeat the original `shift` command with the same ID, Git SHA, cadence and budgets, not `resume`. The [shift store](src/shift-store.ts) restores the active cycle, reservations and completed work. `SIGINT` and `SIGTERM` request a safe stop. A restart is recorded and disqualifies uninterrupted execution; it does not erase missed slots. A completed shift is not replayed.
 
-GitHub Actions runs typecheck, build and offline tests on pushes to `main` and on pull requests. Neither the intentionally failing probe nor the live smoke test runs in CI. SonarQube Cloud uses its existing automatic analysis.
+## Engineering quality and AI tooling
 
-## Phase 1 — Live Omega demonstration
+[GitHub Actions](.github/workflows/ci.yml) runs `npm ci --ignore-scripts`, typecheck, build and offline tests on pull requests and pushes to `main`. It does not run live agents or the intentionally failing standalone probe. **SonarQube Cloud** provides automatic repository static analysis and the quality gate shown above. The isolated candidate was evaluated by local checks, not by that quality gate.
 
-With the `omega` CLI on `PATH` (tested with 1.8.3) and an existing OpenAI ChatGPT OAuth login in the same user account, run:
+Git history records fixes for SonarQube findings: [disable dependency lifecycle scripts in CI](https://github.com/PRATIK-DHARME/nightshift-commander/commit/26f57c21cb22a80a471c7e2dce1578746f0e1efa) (S6505), [use the trusted `/usr/bin/git` path](https://github.com/PRATIK-DHARME/nightshift-commander/commit/3d5376e32f87a973793a2620887c9ad8c0ba986a) (S4036), and [harden temporary worker and verification storage](https://github.com/PRATIK-DHARME/nightshift-commander/commit/0d5817af6c90b2f2cc229e869d0bf7ff85ca8f93).
 
-```sh
-npm run smoke
-```
-
-No `.env` or OpenAI API key is required. The command builds, sends synthetic data to the live provider, and prints a run ID, investigation and recommendation. It uses subscription quota. A failed check exits nonzero, never with a scripted answer. If authentication fails, check `omega auth status` locally; don't share its output or copy tokens.
-
-**Why the CLI:** Omega's [SDK model factory](https://github.com/future-agi/omega/blob/main/docs/public-docs/get-started/first-real-model.md) uses a separate API key for `openai:`. The default `omega-cli:openai` is our adapter, not an SDK model name. It checks for [stored OpenAI OAuth](https://github.com/future-agi/omega/blob/main/docs/public-docs/chat/setup-and-login.md), rejects a gateway override and removes OpenAI key and base URL overrides from the child environment. Each call runs `omega run --backend openai` in a fresh temporary directory with no project tools or MCP. Omega's `withTextToolCalling` converts the live model's text action into a tool call for the SDK router. The CLI manages authentication; this app never opens the credential store.
-
-To switch, copy `.env.example` to `.env` and set `NIGHTSHIFT_MODEL`. These are explicit alternatives, never automatic fallbacks:
-
-- `ollama:qwen3` — run a local, tool-capable model already installed in Ollama. No cloud key.
-- `groq:openai/gpt-oss-20b` — requires `GROQ_API_KEY`. Verify your [Groq free-plan limits](https://console.groq.com/docs/rate-limits) and account billing before use. The app cannot enforce a provider's free tier.
-
-## How the Phase 1 smoke test works
-
-1. Zod validates the incident before any model call. **Investigator** must call Omega's `omega_handoff` tool with a likely cause, evidence and the original incident ID.
-2. Omega checks the payload schema. An automatic approval callback validates the ID and saves a checkpoint before allowing the one permitted hop to **Repair Lead**. Only the handoff reason and payload are passed on, not the original transcript.
-3. `runJson` checks Repair Lead's corrective action and rationale against its output schema. A missing handoff, invalid reply or changed incident ID fails the run. Neither agent can edit code or execute a repair.
-
-## Local data
-
-- `.nightshift/state.json`: Omega `FileMemoryStore` records for the handoff and completed result. Each run has a fresh session ID and owner `nightshift`. A failed second step leaves the investigation available on disk.
-- `.nightshift/execution.jsonl`: append-only UTC timestamps, run IDs, events and checkpoint record IDs. Logs omit raw provider errors and message content.
-
-Keep `.env`, `.nightshift/` and `.omega/` private. All are ignored by Git. State contains model-generated text; do not put credentials in incident data. Existing Omega chat state is not used.
-
-## Omega references
-
-The project pins [Future AGI Omega](https://github.com/future-agi/omega) packages at 1.8.3. [Cookbook 39](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/39-crash-safe-workflow/index.mjs) informed the synchronous workflow checkpoints, separate worker kill and resume from the saved next nodes; [41](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/41-nightly-scheduled-agent/index.mjs) informed recording completion only after success. [45](https://github.com/future-agi/omega/blob/v1.0.1/examples/cookbook/45-triage-handoff-desk/index.mjs) shows Omega's native handoff routing. Automatic resumption, scheduling, code changes, fix validation and morning reports are outside Phase 1.
+**Disclosure:** Tirion was the primary coding agent during development and separately served as the constrained runtime repair worker. [Omega](https://github.com/future-agi/omega) provided runtime orchestration, scheduling, durable workflows and native handoffs. ChatGPT assisted with planning, debugging and prompt preparation. SonarQube Cloud provided static analysis. A human supervised development and reviewed the work; approval of the `night-01` candidate remains pending.
