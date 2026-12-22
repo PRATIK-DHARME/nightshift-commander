@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { functionModel } from '@future-agi/omega-core/testing';
 import { OMEGA_HANDOFF_TOOL_NAME } from '@future-agi/omega-core';
 import { repairServices } from '../src/repair.js';
-import { IsolationError, WorkerTimeout } from '../src/sandbox.js';
+import { IsolationError, WorkerRateLimit, WorkerTimeout } from '../src/sandbox.js';
 import { demoOptions } from '../src/options.js';
 import { runDemo } from '../src/workflow.js';
 
@@ -39,6 +39,7 @@ repairServices.runTirion = async (dir, original, evidence) => {
     || /order-A|private-token|9007199254740991/.test(evidence)) throw new Error('Bad evidence');
   if (scenario === 'inflight') return hang();
   if (scenario === 'timeout') throw new WorkerTimeout('private-token');
+  if (scenario === 'quota') throw new WorkerRateLimit('private-token');
   if (scenario === 'unauthorized') await writeFile(join(dir, 'tsconfig.json'), '{}');
   if (scenario === 'invalid') return 'process.exit(0); // private-token';
   return 'return String(id).trim();';

@@ -66,11 +66,11 @@ export function groupIncidents(events: Observation[]) {
 
 // A new loopback receiver and the complete ordered fixture sequence preserve
 // duplicate semantics. Neither the model nor a log entry supplies a URL or body.
-export async function collectTraffic(directory: string) {
+export async function collectTraffic(directory: string, batch: Fixture[] = fixtures) {
   const { server, url } = await startReceiver(0, directory);
   try {
     const deliveries = [];
-    for (const fixture of fixtures) deliveries.push({ fixture, delivery: await replay(url, fixture) });
+    for (const fixture of batch) deliveries.push({ fixture, delivery: await replay(url, fixture) });
     const log = await readFile(join(directory, 'application.jsonl'), 'utf8');
     const entries = new Map<string, unknown>();
     for (const line of log.trim().split('\n')) {

@@ -2,9 +2,11 @@ import { execFile } from 'node:child_process';
 import { lstat, mkdtemp, readdir, realpath, rm, symlink } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { promisify } from 'node:util';
-import { inWorktree } from './patch.js';
+import { isDeepStrictEqual, promisify } from 'node:util';
+import type { Fixture } from '../sample/fixtures.js';
+import { inWorktree, inspectCandidate, PatchError, sha256, type Candidate } from './patch.js';
 import { isolated, isolation, IsolationError, type CommandResult } from './sandbox.js';
+import { observe, type Observation } from './traffic.js';
 
 const exec = promisify(execFile);
 export type Checks = {
@@ -77,6 +79,41 @@ export async function checkSource(dir: string, candidate: boolean): Promise<Chec
     }
     return checks;
   });
+}
+
+// The private probe pipe carries replies and matching log entries, never a
+// pass/fail verdict. Only observe's sanitized projections leave this boundary.
+export function parseCandidateProbe(result: CommandResult, batch: Fixture[]): Observation[] {
+  if (result.code !== 0) throw new IsolationError('Isolated candidate probe failed.');
+  try {
+    const { deliveries, logs } = JSON.parse(result.stdout);
+    if (!batch.length || !Array.isArray(deliveries) || !Array.isArray(logs)
+      || deliveries.length !== batch.length || logs.length !== batch.length
+      || new Set(deliveries.map(d => d.requestId)).size !== batch.length) throw new Error();
+    // The probe sends sequentially; each log is written before its HTTP reply.
+    return batch.map((fixture, i) => observe(logs[i], fixture, deliveries[i]));
+  } catch {
+    throw new Error('Invalid candidate traffic evidence.');
+  }
+}
+
+export async function recheckCandidate(sha: string, candidate: Candidate, batch: Fixture[], scratch: string): Promise<Observation[]> {
+  if (sha256(candidate.patch) !== candidate.digest) throw new PatchError('Patch digest mismatch.');
+  if (!batch.length) throw new Error('Missing candidate traffic.');
+  await requirePrivateDirectory(scratch);
+  return inWorktree(sha, async (dir, original) => {
+    const checked = await inspectCandidate(dir, original, candidate.source);
+    if (!isDeepStrictEqual(checked, candidate)) throw new PatchError('Reconstructed patch mismatch.');
+    return withBuildDirectory(dirname(dir), async dist => {
+      const args = verificationArgs(dir, dist);
+      const build = await isolated([...args, 'node_modules/typescript/bin/tsc'], 90_000);
+      if (build.code !== 0) throw new IsolationError('Isolated candidate build failed.');
+      // Mount the current trusted driver even if the source SHA predates it.
+      const probe = 'dist/src/candidate-probe.js';
+      const command = [...args.slice(0, -1), '--ro-bind', resolve(probe), `/workspace/${probe}`, '/usr/bin/node', probe];
+      return parseCandidateProbe(await isolated(command, 30_000, JSON.stringify(batch)), batch);
+    });
+  }, scratch);
 }
 
 // The demo/crash tests assert that the *seeded* app fails exactly three times.

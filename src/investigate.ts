@@ -108,8 +108,10 @@ function canRecommend(report: Investigation, incident: Incident) {
 type CaseArgs = [incident: Incident, events: Observation[], model: ModelProvider,
   replayTraffic: () => Promise<Observation[]>, checkpoint: (state: CaseState) => Promise<void>];
 
-export function caseWorkflow(...args: [...CaseArgs, RunStore?]) {
-  const [incident, events, model, replayTraffic, checkpoint, store] = args;
+export type ReviewContext = { reason: string; cycle: number; previousOccurrences: number; verifiedChecks: number; regressions: number };
+
+export function caseWorkflow(...args: [...CaseArgs, RunStore?, ReviewContext?]) {
+  const [incident, events, model, replayTraffic, checkpoint, store, review] = args;
   const { caseId, fingerprint, failures } = incident;
   const evidenceRefs = failures.map(e => e.ref);
   const rejections = events.filter(e => e.outcome === 'rejected');
@@ -167,7 +169,7 @@ export function caseWorkflow(...args: [...CaseArgs, RunStore?]) {
     const app = createTeam(model, investigationTask(replayReady));
     const input = {
       caseId, fingerprint, failures, expectedRejections: rejections.length,
-      replayObservation: state.replay,
+      replayObservation: state.replay, ...(review && { shiftReview: review }),
       validationControls: rejections.map(({ ref, expected, observed }) => ({
         ref, expectedStatus: expected.status, status: observed.status, result: observed.result,
       })),

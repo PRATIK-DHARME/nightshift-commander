@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelProvider } from '@future-agi/omega-core';
-import { acquireRun, atomicWrite, executionCounts, now, RunStore, type CaseAction, type RunState } from './durability.js';
+import type { Fixture } from '../sample/fixtures.js';
+import { acquireRun, atomicWrite, executionCounts, now, RecoveryError, RunStore, type CaseAction, type RunState } from './durability.js';
 import { runGraph } from './engine.js';
 import { repairEvidence, repairStage } from './repair.js';
-import { caseWorkflow, type CaseState } from './investigate.js';
+import { caseWorkflow, type CaseState, type ReviewContext } from './investigate.js';
 import { collectTraffic, groupIncidents, type Observation } from './traffic.js';
 
 function summarize(events: Observation[], cases: CaseState[]) {
@@ -74,7 +75,10 @@ function describeRun(state: RunState, evidence?: Awaited<ReturnType<typeof repai
 }
 
 type Progress = (message: string) => void;
-export type DemoOptions = { runId?: string; resume?: boolean; repair?: boolean; pauseAfterDiagnosis?: boolean };
+export type DemoOptions = {
+  runId?: string; resume?: boolean; repair?: boolean; pauseAfterDiagnosis?: boolean;
+  monitoring?: { context: ReviewContext; events: Observation[]; batch: Fixture[]; fingerprint: string; attempts: number; gitSha: string };
+};
 
 function actionSummary(state: RunState) {
   const counts = executionCounts(state);
@@ -91,6 +95,7 @@ export async function runDemo(model: ModelProvider, root = '.', progress?: Progr
   try {
     const gitSha = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (!/^[a-f0-9]{40,64}$/.test(gitSha)) throw new Error('Invalid Git revision');
+    if (options.monitoring && options.monitoring.gitSha !== gitSha) throw new RecoveryError('Shift revision changed.');
     const runtime = join(root, '.nightshift', 'runs', runId);
     const store = await RunStore.open(runtime, runId, gitSha, model.id, !!options.resume, !!options.repair);
     if (!options.resume) progress?.(`Run ID: ${runId} · Checkpoint: ${store.path}`);
@@ -128,8 +133,8 @@ async function executeRun(store: RunStore, directory: string, model: ModelProvid
   async function cases(action: CaseAction) {
     for (const incident of state.incidents) {
       const run = caseWorkflow(incident, state.events, model,
-        () => collectTraffic(join(runtime, 'replay', incident.caseId, randomUUID())),
-        snapshot => log(snapshot.stages.at(-1)!.stage, { snapshot }), store);
+        () => collectTraffic(join(runtime, 'replay', incident.caseId, randomUUID()), options.monitoring?.batch),
+        snapshot => log(snapshot.stages.at(-1)!.stage, { snapshot }), store, options.monitoring?.context);
       await run.execute(action);
     }
   }
@@ -140,7 +145,9 @@ async function executeRun(store: RunStore, directory: string, model: ModelProvid
     async traffic() {
       if (store.done('traffic')) return;
       await store.start('traffic');
-      state.events = await collectTraffic(join(runtime, 'capture', randomUUID()));
+      const capture = options.monitoring;
+      state.events = capture ? capture.events.filter(e => !e.fingerprint || e.fingerprint === capture.fingerprint)
+        : await collectTraffic(join(runtime, 'capture', randomUUID()));
       await store.finish('traffic');
     },
     async detection() {
@@ -164,7 +171,7 @@ async function executeRun(store: RunStore, directory: string, model: ModelProvid
     recommendation: () => cases('recommendation'),
     repairIntent: () => repairStage(store, 'repairIntent'),
     baseline: () => repairStage(store, 'baseline'),
-    repairWorker: () => repairStage(store, 'repairWorker'),
+    repairWorker: () => repairStage(store, 'repairWorker', options.monitoring?.attempts),
     verification: () => repairStage(store, 'verification'),
     async report() {
       if (store.done('report')) return;
@@ -204,5 +211,6 @@ async function executeRun(store: RunStore, directory: string, model: ModelProvid
   await atomicWrite(join(runtime, 'checkpoints.jsonl'), jsonLines(state.history));
   if (options.resume) await recovery({ event: 'finished', status, counts: executionCounts(state) });
   progress?.(actionSummary(state));
-  return { runId, gitSha, startedAt, completedAt, counts: summarize(state.events, results), status, directory, cases: results, report };
+  return { runId, gitSha, startedAt, completedAt, counts: summarize(state.events, results), status, directory, cases: results, report,
+    receipts: state.receipts, repair: state.repair };
 }

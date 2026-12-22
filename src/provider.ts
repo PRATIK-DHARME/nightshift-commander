@@ -26,7 +26,9 @@ export function requireOAuth(status: unknown) {
 
 // `openai:` in createProviderFromModel requires a separate API key. Delegate text
 // generation to the official CLI instead; the SDK still owns routing and validation.
-function cliProvider(source: NodeJS.ProcessEnv): ModelProvider {
+export type OmegaDispatch = (agent: string, invoke: () => Promise<string>, signal?: AbortSignal) => Promise<string>;
+
+export function cliProvider(source: NodeJS.ProcessEnv, dispatch?: OmegaDispatch, executable = 'omega'): ModelProvider {
   const env: NodeJS.ProcessEnv = { ...source, OMEGA_TELEMETRY: '0', OMEGA_FI_TRACING: 'off' };
   delete env.OPENAI_API_KEY;
   delete env.OPENAI_BASE_URL;
@@ -38,17 +40,20 @@ function cliProvider(source: NodeJS.ProcessEnv): ModelProvider {
       const cwd = await mkdtemp(join(tmpdir(), 'nightshift-omega-'));
       try {
         const options = { cwd, env, signal, timeout: 60_000, encoding: 'utf8' as const };
-        const status = await exec('omega', ['auth', 'status', '--json'], options);
+        const status = await exec(executable, ['auth', 'status', '--json'], options);
         requireOAuth(JSON.parse(status.stdout));
         const instructions = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
         const input = messages.filter(m => m.role !== 'system');
         const { spec } = agent({ name: current.name, instructions, model: 'openai', tools: [] });
         await writeFile(join(cwd, 'agent.json'), JSON.stringify(spec), { mode: 0o600 });
-        const { stdout } = await exec('omega', [
-          'run', '--backend', 'openai', '--spec', 'agent.json', '--input', JSON.stringify(input),
-          '--no-mcp', '--no-learned-skills', '--no-route-policy', '--no-context-repair-policy',
-        ], options);
-        return { content: stdout.trim() };
+        const invoke = async () => {
+          const { stdout } = await exec(executable, [
+            'run', '--backend', 'openai', '--spec', 'agent.json', '--input', JSON.stringify(input),
+            '--no-mcp', '--no-learned-skills', '--no-route-policy', '--no-context-repair-policy',
+          ], options);
+          return stdout.trim();
+        };
+        return { content: dispatch ? await dispatch(current.id, invoke, signal) : await invoke() };
       } catch (error) {
         if (error instanceof ProviderError) throw error;
         // execFile errors include arguments and CLI output. Do not forward them.

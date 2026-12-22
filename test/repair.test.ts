@@ -61,7 +61,7 @@ test('offline simulated Tirion produces one reviewed local patch; completed resu
 });
 
 for (const [scenario, status, attempts] of [
-  ['unauthorized', 'FAILED', 1], ['invalid', 'FAILED', 2], ['timeout', 'FAILED', 1],
+  ['unauthorized', 'FAILED', 1], ['invalid', 'FAILED', 2], ['timeout', 'FAILED', 1], ['quota', 'HELD', 1],
   ['regression', 'FAILED', 1], ['unavailable', 'HELD', 0], ['escalate', 'HELD', 0],
 ] as const) {
   test(`offline simulated worker: ${scenario} fails closed and respects the attempt budget`, async t => {
@@ -69,6 +69,8 @@ for (const [scenario, status, attempts] of [
     await run('repair');
     const evidence = await read('repair.json');
     assert.equal(JSON.parse(evidence).status, status);
+    if (scenario === 'timeout') assert.equal(JSON.parse(evidence).attempts[0].outcome, 'timeout');
+    if (scenario === 'quota') assert.match(JSON.parse(evidence).reason, /quota unavailable/);
     assert.equal((await actions()).filter(action => action === 'simulated-tirion').length, attempts);
     assert.doesNotMatch(evidence + await read('report.md'), /private-token/);
     if (scenario !== 'regression') await assert.rejects(read('candidate.patch'), { code: 'ENOENT' });

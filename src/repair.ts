@@ -5,14 +5,14 @@ import { fixtures } from '../sample/fixtures.js';
 import { acquireRun, atomicWrite, now, RecoveryError, type RunStore, type repairActions } from './durability.js';
 import { investigationSchema, recommendationSchema } from './investigate.js';
 import { auditTree, candidateSource, inWorktree, inspectCandidate, PatchError, ScopeError, type Candidate } from './patch.js';
-import { IsolationError, WorkerTimeout } from './sandbox.js';
+import { IsolationError, WorkerRateLimit, WorkerTimeout } from './sandbox.js';
 import { compareReplay, groupIncidents, repairTarget } from './traffic.js';
 import { checkSource, originalSuite, passed, type Checks } from './verification.js';
 import { runTirion, workerTimeout } from './worker.js';
 
 type Stage = typeof repairActions[number];
 type Attempt = {
-  number: number; startedAt: string; durationMs?: number; completedAt?: string;
+  number: number; startedAt: string; dispatchedAt?: string; durationMs?: number; completedAt?: string;
   outcome: 'running' | 'candidate' | 'rejected' | 'timeout' | 'unconfirmed' | 'failed';
 };
 export type RepairState = {
@@ -66,7 +66,7 @@ function stop(repair: RepairState, status: 'HELD' | 'FAILED', reason: string) {
   repair.reason = reason;
 }
 
-async function delegate(store: RunStore, repair: RepairState, scratch: string) {
+async function delegate(store: RunStore, repair: RepairState, scratch: string, maxAttempts: number) {
   const evidence = approvedEvidence(store);
   if (!evidence) return stop(repair, 'HELD', 'Approval or replay evidence unavailable.');
   if (repair.candidate) return;
@@ -78,7 +78,7 @@ async function delegate(store: RunStore, repair: RepairState, scratch: string) {
   const lock = await acquireRun('/', 'nightshift-tirion-worker').catch(() => undefined);
   if (!lock) return stop(repair, 'HELD', 'The exclusive Tirion worker lock is unavailable.');
   try {
-    while (repair.attempts.length < 2) {
+    while (repair.attempts.length < Math.min(2, maxAttempts)) {
       const attempt: Attempt = { number: repair.attempts.length + 1, startedAt: now(), outcome: 'running' };
       try {
         repair.candidate = await inWorktree(store.state.gitSha, async (dir, original) => {
@@ -87,7 +87,10 @@ async function delegate(store: RunStore, repair: RepairState, scratch: string) {
           const start = performance.now();
           let body: string;
           try {
-            body = await repairServices.runTirion(dir, original, JSON.stringify(evidence), repair.timeoutSeconds);
+            body = await repairServices.runTirion(dir, original, JSON.stringify(evidence), repair.timeoutSeconds, async () => {
+              attempt.dispatchedAt = now();
+              await store.save();
+            });
           } finally {
             attempt.durationMs = Math.round(performance.now() - start);
           }
@@ -106,7 +109,7 @@ async function delegate(store: RunStore, repair: RepairState, scratch: string) {
       await store.save(); // candidate and successful attempt are one atomic generation
       if (repair.candidate) return;
     }
-    stop(repair, 'FAILED', 'No valid single-file candidate within two attempts.');
+    stop(repair, 'FAILED', 'No valid single-file candidate within the attempt budget.');
   } finally {
     await lock[Symbol.asyncDispose]();
   }
@@ -127,7 +130,7 @@ async function verify(store: RunStore, repair: RepairState, scratch: string) {
   repair.reason = 'Human review required. Local evidence only; nothing applied or published.';
 }
 
-export async function repairStage(store: RunStore, stage: Stage) {
+export async function repairStage(store: RunStore, stage: Stage, maxAttempts = 2) {
   if (store.done(stage)) return;
   const state = store.state;
   if (!state.receipts[stage]) await store.start(stage);
@@ -154,13 +157,14 @@ export async function repairStage(store: RunStore, stage: Stage) {
         }
       } else if (stage === 'repairWorker') {
         if (!store.done('baseline') || repair.baseline?.mismatches !== 3) throw new PatchError('Missing baseline.');
-        await delegate(store, repair, scratch);
+        await delegate(store, repair, scratch, maxAttempts);
       } else await verify(store, repair, scratch);
     }
   } catch (error) {
     if (error instanceof RecoveryError) throw error;
     if (error instanceof IsolationError) stop(repair, 'HELD', error.message);
     else if (error instanceof ScopeError) stop(repair, 'FAILED', 'Unauthorized workspace change. No automatic retry.');
+    else if (error instanceof WorkerRateLimit) stop(repair, 'HELD', 'Tirion quota unavailable. No automatic retry.');
     else if (error instanceof WorkerTimeout) stop(repair, 'FAILED', `${stage} timed out. No automatic retry.`);
     else stop(repair, 'FAILED', `${stage} failed. No candidate is approved.`);
   }
